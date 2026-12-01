@@ -1,6 +1,6 @@
 <script lang="ts">
   // A ring with the used share of the download disk, a lighter arc for what unfinished downloads
-  // will still write, and the numbers next to it. Amber from 85 %, red from 95 % or when the
+  // will still write, an inner ring with the share of the free space they will fill, and the numbers next to it. Amber from 85 %, red from 95 % or when the
   // queue does not fit.
   import { i18n, t } from '../i18n';
   import { untrack } from 'svelte';
@@ -39,6 +39,8 @@
   // Percent of the circle, for `pathLength="100"`.
   const usedLen = $derived(view ? view.used * 100 : 0);
   const reservedLen = $derived(view ? view.reserved * 100 : 0);
+  // Inner ring: how much of the free space the unfinished downloads will fill.
+  const fillLen = $derived(view ? view.fill * 100 : 0);
 
   const summary = $derived(
     value
@@ -83,9 +85,23 @@
           stroke-dasharray="{usedLen} {100 - usedLen}"
           data-part="disk-used"
         />
+        {#if fillLen > 0}
+          <circle cx="18" cy="18" r="11.5" fill="none" class="stroke-border" stroke-width="2.5" />
+          <circle
+            cx="18"
+            cy="18"
+            r="11.5"
+            fill="none"
+            class={[STROKE[view.level], RING_MOTION]}
+            stroke-width="2.5"
+            pathLength="100"
+            stroke-dasharray="{fillLen} {100 - fillLen}"
+            data-part="disk-fill"
+          />
+        {/if}
       </svg>
       <span
-        class="absolute inset-0 grid place-items-center text-[0.7rem] font-semibold tabular-nums"
+        class="absolute inset-0 grid place-items-center text-[0.62rem] font-semibold tabular-nums"
         aria-hidden="true"
       >
         {formatPercent(view.used)}

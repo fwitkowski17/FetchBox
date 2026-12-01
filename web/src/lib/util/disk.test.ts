@@ -18,6 +18,13 @@ describe('diskView', () => {
     expect(v.level).toBe('ok');
   });
 
+  it('fill is the share of the free space the downloads will take', () => {
+    expect(diskView(disk(50, 100, 0)).fill).toBe(0);
+    expect(diskView(disk(50, 100, 10)).fill).toBeCloseTo(0.2);
+    expect(diskView(disk(10, 100, 95)).fill).toBe(1);
+    expect(diskView(disk(100, 100, 1)).fill).toBe(1);
+  });
+
   it('turns amber at 85 % and red at 95 %', () => {
     expect(diskView(disk(84, 100)).level).toBe('ok');
     expect(diskView(disk(85, 100)).level).toBe('warn');
@@ -43,6 +50,7 @@ describe('diskView', () => {
     expect(diskView({ total: 0, available: 0, reserved: 0 })).toEqual({
       used: 0,
       reserved: 0,
+      fill: 0,
       level: 'ok',
       short: 0,
     });
