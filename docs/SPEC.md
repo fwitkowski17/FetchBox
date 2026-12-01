@@ -83,9 +83,10 @@ FetchBox/
 ├── plugins/                   # README.md (guide for authors), index.json (store catalog), official/<id>/plugin.json (ship in the binary), templates/{hook,resolver,process,_rust}/ (starting points for new extension projects), see 6.15
 ├── vendor/librqbit-tracker-comms/   # one upstream crate with a one-function patch, see 6.13
 ├── scripts/build.sh
-├── deploy/                    # install.sh (Linux host, systemd) and proxmox/ (LXC installer)
+├── deploy/                    # install.sh (Linux host, systemd or OpenRC) and proxmox/ (LXC installer)
 ├── packaging/                 # DEB/RPM: nfpm.yaml, unit, env file, maintainer scripts, build.sh, smoke-test.sh
 ├── Dockerfile                 # multi-stage; final image distroless/scratch
+├── Dockerfile.alpine          # the same on Alpine (musl), see 6.11
 ├── docker-compose.yml         # volumes: /data (SQLite), /downloads
 └── docs/SPEC.md
 ```
@@ -759,7 +760,8 @@ Statuses: `queued`, `downloading`, `paused`, `verifying`, `completed`, `failed`,
   equals the workspace version, builds the web UI and the binary for x86_64 and aarch64 Linux (in a Debian 12 container on purpose: the glibc
   it is linked against is the oldest it runs on, so it runs on Debian 12+ and Ubuntu 22.04+; the Docker image and the Proxmox
   container are Debian 13), wraps each binary in a DEB and an RPM (6.11), installs every package in a clean container as a test
-  and publishes a GitHub Release with `fetchbox-linux-<arch>.tar.gz` (just the binary, the web UI is inside it),
+  also builds the program for musl in an Alpine image (`rust:alpine`, run with `docker run`: the JavaScript actions of a container job do not run on Alpine ARM) and starts it on `alpine:latest` as a test,
+  and publishes a GitHub Release with `fetchbox-linux-<arch>.tar.gz` and `fetchbox-linux-musl-<arch>.tar.gz` (just the binary, the web UI is inside it),
   `fetchbox_<version>_<amd64|arm64>.deb` and `fetchbox-<version>-1.<x86_64|aarch64>.rpm`, and a `.sha256` file for each, with
   generated notes; a tag with a dash is a pre-release (the update check announces it only to those who switched on pre-releases;
   the installers' own update commands take only stable releases). That release is what the update check finds and what the installers
@@ -825,8 +827,9 @@ logged; the per-event lines below are `info` lines with the tracing target `acti
   be had. CI runs it on every pull request with a stub program (`packaging` job: also
   `shellcheck` of all scripts); the release workflow runs it with the real binary on Debian 12 and Fedora, on x86_64 and on ARM
   runners, before anything is published. A failing test stops the release.
-- **Installers**: `deploy/install.sh` (any Linux with systemd: downloads the tarball, checks its checksum, creates the user and the
-  unit; `update`, `uninstall [--purge]`) refuses to run when a package of FetchBox is installed, since both own the same program and
+- **Alpine image**: `Dockerfile.alpine` (`rust:alpine` build, `alpine:3` runtime, uid 65532 like distroless `nonroot`, the same ENV and volumes as `Dockerfile`); CI builds it and asks `/api/health`. Not published.
+- **Installers**: `deploy/install.sh` (any Linux with systemd or OpenRC: downloads the tarball (the musl one on Alpine, by `/etc/alpine-release` or `ldd`; `FETCHBOX_LIBC=musl|glibc` overrides), checks its checksum, creates the user and the
+  unit, or on OpenRC `/etc/init.d/fetchbox` (`supervise-daemon`, log `/var/log/fetchbox.log`, the same `fetchbox.env`; busybox `adduser`; needs `bash`); `update`, `uninstall [--purge]`) refuses to run when a package of FetchBox is installed, since both own the same program and
   service. The Proxmox container installer installs the `.deb` (it creates the user with uid 1000 first, adds a drop-in that moves
   the downloads to `/downloads` and checks the `.sha256`) and, at the very end, prints the setup code of the service that is running then
   (read from the log of its current run, `InvocationID`): the code is made anew at every start and the container is restarted when a

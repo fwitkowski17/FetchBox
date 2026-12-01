@@ -53,7 +53,7 @@ A few notes behind those numbers:
   - **Open files.** The engine keeps every file of every torrent open, and every peer is a connection, so a torrent of thousands of files needs thousands of file descriptors. FetchBox raises its limit to the hard limit of the system at start (no root needed); a system or container with a low hard limit (some NAS firmware, `ulimit -Hn`) needs it raised, or such a torrent will not start.
   - **CPU and memory.** Measured with one 256 MiB torrent on the loopback (release build, x86_64): it was received, hashed and written in about 2 seconds using about 1.5 seconds of CPU time, and the whole program peaked at 20 MB of memory (it is 11 MB with no torrent). A large torrent (53 GB, many files, in a container with 1 GB of RAM) took the program to about 550 MB with versions before 0.10.2: not a leak, but memory that was already freed and that glibc's allocator kept in per-thread pools. From 0.10.2 the program uses mimalloc instead, which gives it back; the measurement above was not repeated with it on a swarm of that size. Memory still grows with the number of torrents and connected peers, and a large swarm or dozens of torrents were not measured.
   - **Network.** Torrents work without an open port, but only the peers you connect to can be used, so speeds and the number of peers are lower. IPv6 is not used yet. The speed limits for torrents are in **Settings** (they are separate from those of downloads).
-- **Operating systems** older than Debian 12 or Ubuntu 22.04, 32-bit systems (including 32-bit Raspberry Pi OS) and musl systems such as Alpine are not supported by the release binaries.
+- **Operating systems** older than Debian 12 or Ubuntu 22.04, 32-bit systems (including 32-bit Raspberry Pi OS) and Linux systems that are neither glibc (Debian 12+, Ubuntu 22.04+) nor musl (Alpine) are not supported by the release binaries. Alpine is supported through the musl build, see [Alpine](#alpine-musl-openrc).
 
 ### 💽 Disk speed and memory cards
 
@@ -139,13 +139,13 @@ To update, install the newer file the same way (the service is restarted).
 
 Removing the package (`apt remove fetchbox`, `dnf remove fetchbox`) stops the service but keeps the database, the downloads and the user; delete `/var/lib/fetchbox` (and `apt purge` removes the settings) to wipe it. The packages are tested on Debian 12 and Fedora on both CPUs by the release workflow.
 
-### Linux host (systemd)
+### Linux host (systemd or OpenRC)
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/fwitkowski17/FetchBox/main/deploy/install.sh | sudo bash
 ```
 
-The script downloads the latest [release](https://github.com/fwitkowski17/FetchBox/releases) for your CPU (x86_64 or aarch64), checks its checksum, creates a `fetchbox` user, writes `/etc/systemd/system/fetchbox.service`, starts the service and prints the address and the one-time setup code. Nothing is compiled. Options go after `bash -s --`, for example `... | sudo bash -s -- install --port 9000 --download-dir /mnt/nas/downloads`; `--user NAME` runs the service as an existing user (the owner of a NAS folder) and `--version X.Y.Z` picks a release.
+The script downloads the latest [release](https://github.com/fwitkowski17/FetchBox/releases) for your CPU (x86_64 or aarch64), checks its checksum, creates a `fetchbox` user, writes `/etc/systemd/system/fetchbox.service` (OpenRC: `/etc/init.d/fetchbox`), starts the service and prints the address and the one-time setup code. Nothing is compiled. Options go after `bash -s --`, for example `... | sudo bash -s -- install --port 9000 --download-dir /mnt/nas/downloads`; `--user NAME` runs the service as an existing user (the owner of a NAS folder) and `--version X.Y.Z` picks a release.
 
 | What | Where |
 | --- | --- |
@@ -153,7 +153,7 @@ The script downloads the latest [release](https://github.com/fwitkowski17/FetchB
 | settings (`FETCHBOX_PASSWORD`, `FETCHBOX_LOG_ACTIVITY`...) | `/etc/fetchbox/fetchbox.env`, then `systemctl restart fetchbox` |
 | database | `/var/lib/fetchbox` |
 | downloads | `/var/lib/fetchbox/downloads` unless `--download-dir` says otherwise |
-| logs | `journalctl -u fetchbox -f` |
+| logs | `journalctl -u fetchbox -f` (OpenRC: `/var/log/fetchbox.log`) |
 
 Download the script first (`curl -fsSLO .../deploy/install.sh`) if you want to read it before running it. Later:
 
@@ -163,7 +163,18 @@ sudo ./install.sh uninstall            # removes the service and the program, ke
 sudo ./install.sh uninstall --purge    # also the database, the settings and the service user (never the downloads)
 ```
 
-It needs root, systemd, `curl` or `wget`, `tar` and `sha256sum`; `./install.sh help` lists everything.
+It needs root, `bash`, systemd or OpenRC, `curl` or `wget`, `tar` and `sha256sum`; `./install.sh help` lists everything.
+
+#### Alpine (musl, OpenRC)
+
+Alpine has no `bash` or `curl` by default, so add them first and run the script as root (there is no `sudo`):
+
+```sh
+apk add --no-cache bash curl
+curl -fsSL https://raw.githubusercontent.com/fwitkowski17/FetchBox/main/deploy/install.sh | bash
+```
+
+The script notices Alpine and installs the musl build (`fetchbox-linux-musl-<cpu>.tar.gz`) and an OpenRC service: `rc-service fetchbox restart`, logs in `/var/log/fetchbox.log`, settings in `/etc/fetchbox/fetchbox.env` like on systemd. A port below 1024 needs OpenRC 0.45 or newer. There is also an Alpine-based Docker image: `docker build -f Dockerfile.alpine -t fetchbox:alpine .` (same volumes, port and settings as the default image). The musl build is made and started on Alpine by the release workflow and CI; the install script's OpenRC part has not been run on a real Alpine by the author yet.
 
 ### Release binary
 
@@ -357,7 +368,7 @@ Ideas in rough order, with no promised dates. The ones marked 🧭 are being des
 - 📈 **Metrics for Prometheus and VictoriaMetrics**: a `/metrics` endpoint in the Prometheus text format (downloads by state, queue length, current and total speed, bytes fetched, disk space), which both scrape as they are, plus an example Grafana dashboard. Pushing to VictoriaMetrics may follow.
 - 🧩 **More for extensions**: more extensions for the store (a VictoriaMetrics exporter, an MCP bridge, pages with links to scan), calls from an extension into FetchBox (adding and listing downloads), a stricter sandbox for their programs, and an interface that an extension draws itself (what there is now is [above](#-extensions)).
 - 📬 **A package repository**: `apt` and `dnf` pick up new releases by themselves, instead of installing a downloaded file.
-- 🏔️ **A static (musl) build** for Alpine and very small containers.
+- 🏔️ **An Alpine package** (`.apk`) and an Alpine Proxmox installer; Alpine itself is supported already ([above](#alpine-musl-openrc)).
 - 🌐 **More languages**: [one file and one line each](CONTRIBUTING.md#adding-a-language).
 
 > [!TIP]
@@ -371,7 +382,8 @@ Ideas in rough order, with no promised dates. The ones marked 🧭 are being des
 | [plugins/README.md](plugins/README.md) | how to write an extension: the manifest, dependencies, resolvers, hooks, the interface, the store |
 | [docs/openapi.json](docs/openapi.json) | the HTTP API (OpenAPI 3.1), also served at `/api/openapi.json` |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | how to develop, test, translate and release |
-| [deploy/install.sh](deploy/install.sh) | the installer for a Linux host with systemd |
+| [deploy/install.sh](deploy/install.sh) | the installer for a Linux host with systemd or OpenRC (Alpine) |
+| [Dockerfile.alpine](Dockerfile.alpine) | the Docker image on Alpine (musl) |
 | [deploy/proxmox/README.md](deploy/proxmox/README.md) | the Proxmox LXC installer |
 
 ## 🤝 Contributing
