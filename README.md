@@ -38,25 +38,19 @@ docker compose up -d --build
 docker compose logs fetchbox     # the line with the one-time "setup code"
 ```
 
-Open <http://localhost:8080> and create your account with the setup code. Other ways to install (Proxmox LXC, DEB / RPM, Alpine, a plain binary) are in [docs/install.md](docs/install.md); check [docs/requirements.md](docs/requirements.md) first for the machine, the disk and the network FetchBox likes.
+Open <http://localhost:8080> and create your account with the setup code. Other ways to install (Proxmox LXC, DEB / RPM, Alpine, a plain binary) are in [Installation](docs/install.md); check the [Requirements](docs/requirements.md) first for the machine, the disk and the network FetchBox likes.
 
 ## 📚 Documentation
 
-| | |
-| --- | --- |
-| [docs/requirements.md](docs/requirements.md) | what machine, disk and network FetchBox needs; slow disks and memory cards |
-| [docs/install.md](docs/install.md) | Docker Compose, Proxmox LXC, DEB / RPM, Linux host script, Alpine, binary, source; updating |
-| [docs/configuration.md](docs/configuration.md) | command-line options and environment, signing in, forgotten password |
-| [docs/disks.md](docs/disks.md) | several disks mounted in the download folder |
-| [docs/sources.md](docs/sources.md) | FTP, FTPS and SFTP sources, logins, trusted SSH servers |
-| [docs/torrents.md](docs/torrents.md) | magnet links, `.torrent` files, statuses, limits, hours |
-| [docs/extensions.md](docs/extensions.md) | the store, installing, what ships, safety |
-| [docs/roadmap.md](docs/roadmap.md) | what may come next |
-| [docs/SPEC.md](docs/SPEC.md) | the specification: architecture and every design decision |
-| [docs/openapi.json](docs/openapi.json) | the HTTP API (OpenAPI 3.1), also served at `/api/openapi.json` |
-| [plugins/README.md](plugins/README.md) | how to write an extension: the manifest, dependencies, resolvers, hooks, the interface, the store |
-| [CONTRIBUTING.md](CONTRIBUTING.md) | how to develop, test, translate and release |
-| [deploy/proxmox/README.md](deploy/proxmox/README.md) | the Proxmox LXC installer |
+- 📋 [Requirements](docs/requirements.md): machine, disk, network; slow disks and memory cards
+- 📦 [Installation](docs/install.md): Docker Compose, Proxmox LXC, DEB / RPM, Linux host, Alpine, binary, source; updating
+- ⚙️ [Configuration](docs/configuration.md): options, environment, signing in, forgotten password
+- 🗄️ [Several disks](docs/disks.md)
+- 🌍 [Sources and logins](docs/sources.md): FTP, FTPS, SFTP
+- 🧲 [Torrents](docs/torrents.md)
+- 🧩 [Extensions](docs/extensions.md): the store, installing, safety; [writing one](plugins/README.md)
+- 🚀 [Roadmap](docs/roadmap.md)
+- 🔌 [HTTP API](docs/openapi.json) (OpenAPI), 🏗️ [Specification](docs/SPEC.md), 🤝 [Contributing](CONTRIBUTING.md), 🖥️ [Proxmox installer](deploy/proxmox/README.md)
 
 ## 🌍 Languages
 
