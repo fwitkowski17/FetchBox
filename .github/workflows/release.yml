@@ -1,8 +1,9 @@
 name: Release
 
 # Push a tag `v<version>` (the version in Cargo.toml, e.g. v0.9.1) and this builds the web UI and the
-# binary for x86_64 and aarch64 Linux, wraps each in a DEB and an RPM (packaging/), installs every
-# package in a clean container as a test, then publishes a GitHub Release with the archives and
+# binary for x86_64 and aarch64 Linux (glibc, and musl for Alpine), wraps each glibc binary in a DEB and
+# an RPM (packaging/), installs every package in a clean container as a test, runs the musl binary on
+# Alpine, then publishes a GitHub Release with the archives and
 # packages attached. The installers (deploy/) and the update check in the app read that release.
 
 on:
@@ -92,6 +93,75 @@ jobs:
           name: binary-${{ matrix.arch }}
           path: out/*
 
+  # The same program built for musl (Alpine), in an Alpine container. Dynamically linked against the
+  # musl of the system it runs on, which is what Alpine ships. aws-lc-sys (through librqbit) compiles C
+  # code, hence the toolchain.
+  binary-musl:
+    name: Binary musl (${{ matrix.arch }})
+    needs: web
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - arch: x86_64
+            runner: ubuntu-latest
+          - arch: aarch64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    container: rust:alpine
+    steps:
+      - run: apk add --no-cache build-base cmake perl linux-headers git
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: web-dist
+          path: web/dist
+      - run: cargo build --release --locked -p server
+      - name: Package
+        run: |
+          mkdir -p out
+          tar -C target/release -czf "out/fetchbox-linux-musl-${{ matrix.arch }}.tar.gz" fetchbox
+          (cd out && sha256sum "fetchbox-linux-musl-${{ matrix.arch }}.tar.gz" > "fetchbox-linux-musl-${{ matrix.arch }}.tar.gz.sha256")
+          ./target/release/fetchbox --version
+      - uses: actions/upload-artifact@v7
+        with:
+          name: binary-musl-${{ matrix.arch }}
+          path: out/*
+
+  # Runs the musl binary on a clean Alpine of its own CPU.
+  musl-test:
+    name: Test musl (${{ matrix.arch }})
+    needs: binary-musl
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - { arch: x86_64, runner: ubuntu-latest }
+          - { arch: aarch64, runner: ubuntu-24.04-arm }
+    runs-on: ${{ matrix.runner }}
+    container: alpine:latest
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: binary-musl-${{ matrix.arch }}
+          path: out
+      - name: Start it and ask for its health
+        run: |
+          set -eu
+          apk add --no-cache curl
+          cd out
+          sha256sum -c "fetchbox-linux-musl-${{ matrix.arch }}.tar.gz.sha256"
+          tar -xzf "fetchbox-linux-musl-${{ matrix.arch }}.tar.gz" fetchbox
+          ./fetchbox --version
+          mkdir -p "$RUNNER_TEMP/data" "$RUNNER_TEMP/dl"
+          ./fetchbox --data-dir "$RUNNER_TEMP/data" --download-dir "$RUNNER_TEMP/dl" --port 8080 >fetchbox.log 2>&1 &
+          for _ in $(seq 1 20); do
+            if curl -fsS http://127.0.0.1:8080/api/health >/dev/null; then echo "healthy"; exit 0; fi
+            sleep 1
+          done
+          cat fetchbox.log
+          exit 1
+
   packages:
     name: Packages (${{ matrix.arch }})
     needs: binary
@@ -150,7 +220,7 @@ jobs:
           packaging/smoke-test.sh "$pkg" "${GITHUB_REF_NAME#v}" --run
 
   release:
-    needs: [binary, packages, package-test]
+    needs: [binary, binary-musl, musl-test, packages, package-test]
     runs-on: ubuntu-latest
     env:
       GH_TOKEN: ${{ github.token }}
