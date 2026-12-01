@@ -88,7 +88,7 @@ FetchBox/
 ├── Dockerfile                 # multi-stage; final image distroless/scratch
 ├── Dockerfile.alpine          # the same on Alpine (musl), see 6.11
 ├── docker-compose.yml         # volumes: /data (SQLite), /downloads
-└── docs/SPEC.md
+└── docs/                       # SPEC.md, openapi.json and the user guide: requirements, install, configuration, disks, sources, torrents, extensions, roadmap (.md); README.md links to them
 ```
 
 ## 6. Key design decisions
