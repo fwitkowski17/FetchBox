@@ -108,15 +108,19 @@ jobs:
           - arch: aarch64
             runner: ubuntu-24.04-arm
     runs-on: ${{ matrix.runner }}
-    container: rust:alpine
+    # Not `container:`: the JavaScript actions of a container job do not run on Alpine on ARM, so the
+    # build is a `docker run` of the Alpine image from the plain runner.
     steps:
-      - run: apk add --no-cache build-base cmake perl linux-headers git
       - uses: actions/checkout@v7
       - uses: actions/download-artifact@v8
         with:
           name: web-dist
           path: web/dist
-      - run: cargo build --release --locked -p server
+      - name: Build in Alpine
+        run: |
+          docker run --rm -v "$PWD:/w" -w /w rust:alpine sh -c \
+            'apk add --no-cache build-base cmake perl linux-headers git && cargo build --release --locked -p server'
+          sudo chown -R "$(id -u):$(id -g)" target
       - name: Package
         run: |
           mkdir -p out
@@ -139,28 +143,26 @@ jobs:
           - { arch: x86_64, runner: ubuntu-latest }
           - { arch: aarch64, runner: ubuntu-24.04-arm }
     runs-on: ${{ matrix.runner }}
-    container: alpine:latest
     steps:
       - uses: actions/download-artifact@v8
         with:
           name: binary-musl-${{ matrix.arch }}
           path: out
-      - name: Start it and ask for its health
+      - name: Start it on Alpine and ask for its health
         run: |
-          set -eu
-          apk add --no-cache curl
-          cd out
-          sha256sum -c "fetchbox-linux-musl-${{ matrix.arch }}.tar.gz.sha256"
-          tar -xzf "fetchbox-linux-musl-${{ matrix.arch }}.tar.gz" fetchbox
-          ./fetchbox --version
-          mkdir -p "$RUNNER_TEMP/data" "$RUNNER_TEMP/dl"
-          ./fetchbox --data-dir "$RUNNER_TEMP/data" --download-dir "$RUNNER_TEMP/dl" --port 8080 >fetchbox.log 2>&1 &
-          for _ in $(seq 1 20); do
-            if curl -fsS http://127.0.0.1:8080/api/health >/dev/null; then echo "healthy"; exit 0; fi
-            sleep 1
-          done
-          cat fetchbox.log
-          exit 1
+          docker run --rm -v "$PWD/out:/out" -w /out alpine:latest sh -euc '
+            apk add --no-cache curl
+            sha256sum -c "fetchbox-linux-musl-${{ matrix.arch }}.tar.gz.sha256"
+            tar -xzf "fetchbox-linux-musl-${{ matrix.arch }}.tar.gz" fetchbox
+            ./fetchbox --version
+            mkdir -p /tmp/data /tmp/dl
+            ./fetchbox --data-dir /tmp/data --download-dir /tmp/dl --port 8080 >/tmp/fetchbox.log 2>&1 &
+            for _ in $(seq 1 20); do
+              if curl -fsS http://127.0.0.1:8080/api/health >/dev/null; then echo healthy; exit 0; fi
+              sleep 1
+            done
+            cat /tmp/fetchbox.log
+            exit 1'
 
   packages:
     name: Packages (${{ matrix.arch }})
