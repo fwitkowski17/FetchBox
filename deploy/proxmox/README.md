@@ -26,7 +26,7 @@ The defaults are 1 CPU core, 512 MB RAM and 8 GB disk, Debian 13, unprivileged (
 
 ### Why Debian, not Alpine
 
-FetchBox is a normal glibc program (the release binaries are built on Debian 12, so that they also run on Debian 12 and 13, Ubuntu 22.04 and newer and Raspberry Pi OS; the container itself is Debian 13), systemd keeps it running, and the framework's defaults are Debian. Alpine uses musl and OpenRC: it would need a separate static (musl) build in the release and another service definition, to save about 100 MB; nothing here is tested on it. If you want it, it is a separate piece of work.
+The container stays Debian: the installer uses the `.deb`, systemd keeps FetchBox running, and the framework's defaults are Debian (the release binaries are built on Debian 12, so that they also run on Debian 12 and 13, Ubuntu 22.04 and newer and Raspberry Pi OS; the container itself is Debian 13). FetchBox does run on Alpine (musl, OpenRC), but there is no Alpine installer for Proxmox: in an Alpine container use `deploy/install.sh` (see the main README, "Alpine"). It saves about 100 MB of disk.
 
 ### What ends up in the container
 

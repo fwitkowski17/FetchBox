@@ -1,0 +1,39 @@
+# syntax=docker/dockerfile:1
+
+# FetchBox on Alpine (musl). Same program and same settings as the Debian-based `Dockerfile`; use this
+# one when you want a smaller image or an Alpine base. Build: docker build -f Dockerfile.alpine -t fetchbox:alpine .
+
+# --- Stage 1: frontend (Node exists only here, never in the final image)
+FROM node:22-alpine AS web
+WORKDIR /app/web
+COPY web/package.json web/package-lock.json ./
+RUN npm ci
+COPY web/ ./
+RUN npm run build
+
+# --- Stage 2: backend (embeds web/dist at compile time). aws-lc-sys (through librqbit) compiles C code.
+FROM rust:alpine AS build
+RUN apk add --no-cache build-base cmake perl linux-headers git
+WORKDIR /app
+COPY Cargo.toml Cargo.lock rust-toolchain.toml rustfmt.toml ./
+COPY crates ./crates
+# Patched upstream crate that Cargo.toml points at with [patch.crates-io] (SPEC 6.13).
+COPY vendor ./vendor
+# Plugins that ship inside the binary (embedded at compile time).
+COPY plugins ./plugins
+COPY --from=web /app/web/dist ./web/dist
+RUN cargo build --release -p server
+
+# --- Stage 3: runtime. The program needs only musl, which Alpine has. uid 65532 is the same user id as
+#     the "nonroot" user of the distroless image, so volumes written by one image work with the other.
+FROM alpine:3
+RUN adduser -S -D -H -u 65532 -h /data -s /sbin/nologin fetchbox \
+ && mkdir -p /data /downloads \
+ && chown 65532 /data /downloads
+COPY --from=build /app/target/release/fetchbox /usr/local/bin/fetchbox
+ENV FETCHBOX_INSTALL_METHOD=docker
+ENV FETCHBOX_PORT=80
+EXPOSE 80 6881/tcp 6881/udp
+VOLUME ["/data", "/downloads"]
+USER 65532
+ENTRYPOINT ["/usr/local/bin/fetchbox", "--data-dir", "/data", "--download-dir", "/downloads"]

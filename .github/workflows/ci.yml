@@ -75,3 +75,20 @@ jobs:
         run: docker run --rm -v "$PWD:/w" -w /w debian:12 packaging/smoke-test.sh out/fetchbox_0.0.0-ci_amd64.deb 0.0.0-ci
       - name: Install and remove the RPM on Fedora
         run: docker run --rm -v "$PWD:/w" -w /w fedora:latest packaging/smoke-test.sh out/fetchbox-0.0.0-ci-1.x86_64.rpm 0.0.0-ci
+
+  # The Alpine (musl) image: it must build and the program in it must answer.
+  docker-alpine:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build Dockerfile.alpine
+        run: docker build -f Dockerfile.alpine -t fetchbox:alpine-ci .
+      - name: Start it and ask for its health
+        run: |
+          docker run -d --name fb -p 8080:80 fetchbox:alpine-ci
+          for _ in $(seq 1 20); do
+            if curl -fsS http://127.0.0.1:8080/api/health >/dev/null; then echo healthy; exit 0; fi
+            sleep 1
+          done
+          docker logs fb
+          exit 1
