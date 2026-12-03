@@ -6,7 +6,7 @@ Date: 2026-11-11. Status: approved in conversation, awaiting review of this docu
 
 FetchBox extensions are meant to live in repositories of their own. The video extension still ships inside FetchBox
 (`plugins/official/yt-dlp`) and leans on a FetchBox-only mechanism (`shared` programs from `plugins/programs.json`), which
-ties an out-of-tree plugin to FetchBox's release cycle. The maintainer wants:
+ties an out-of-tree plugin to FetchBox's release cycle. Goals:
 
 1. The video extension out of FetchBox, as its own project `youtube-downloader` (uses the yt-dlp program).
 2. Every plugin to carry its own dependencies (declared in its manifest), so building and distributing a plugin needs

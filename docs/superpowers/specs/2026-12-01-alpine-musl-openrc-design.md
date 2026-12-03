@@ -61,8 +61,8 @@ and as a Docker image. Today the release binaries are glibc-only (built on Debia
 
 ## Constraints and risks
 
-- No Docker or Alpine on the dev machine: musl build and OpenRC script are verified only by CI and by the user on a
-  real Alpine. `shellcheck` and `bash -n` run locally. I will say so plainly in the result.
+- No Docker or Alpine on the dev machine: the musl build and the OpenRC script can only be verified by CI and on a
+  real Alpine system. `shellcheck` and `bash -n` run locally.
 - `aws-lc-sys` on musl needs a C toolchain; if cmake is not enough, fall back to adding `linux-headers`.
 - mimalloc already in use; it also helps musl's slow default malloc.
 
