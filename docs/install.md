@@ -101,7 +101,7 @@ apk add --no-cache bash curl
 curl -fsSL https://raw.githubusercontent.com/fwitkowski17/FetchBox/main/deploy/install.sh | bash
 ```
 
-The script notices Alpine and installs the musl build (`fetchbox-linux-musl-<cpu>.tar.gz`) and an OpenRC service: `rc-service fetchbox restart`, logs in `/var/log/fetchbox.log`, settings in `/etc/fetchbox/fetchbox.env` like on systemd. A port below 1024 needs OpenRC 0.45 or newer. There is also an Alpine-based Docker image: `docker build -f Dockerfile.alpine -t fetchbox:alpine .` (same volumes, port and settings as the default image). The musl build is made and started on Alpine by the release workflow and CI; the install script's OpenRC part has not been run on a real Alpine by the author yet.
+The script notices Alpine and installs the musl build (`fetchbox-linux-musl-<cpu>.tar.gz`) and an OpenRC service: `rc-service fetchbox restart`, logs in `/var/log/fetchbox.log`, settings in `/etc/fetchbox/fetchbox.env` like on systemd. A port below 1024 needs OpenRC 0.45 or newer. There is also an Alpine-based Docker image: `docker build -f Dockerfile.alpine -t fetchbox:alpine .` (same volumes, port and settings as the default image). The musl build is made and started on Alpine by the release workflow and CI; the OpenRC part of the install script has not been tested on a real Alpine system yet.
 
 ## Release binary
 

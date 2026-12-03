@@ -151,7 +151,7 @@ pub(crate) fn trust_for_tests(cert: rustls::pki_types::CertificateDer<'static>) 
 }
 
 fn build_tls_config() -> Result<rustls::ClientConfig, EngineError> {
-    #[allow(unused_mut)]
+    #[allow(unused_mut, reason = "mutated only with the test roots compiled in")]
     let mut roots = rustls::RootCertStore {
         roots: webpki_roots::TLS_SERVER_ROOTS.to_vec(),
     };

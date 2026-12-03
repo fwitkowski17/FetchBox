@@ -1,7 +1,10 @@
 //! Shared by the integration tests: where the stand-in plugin program is, and a clean environment
 //! for it.
 
-#![allow(dead_code)]
+#![allow(
+    dead_code,
+    reason = "each test binary uses its own subset of this module"
+)]
 
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;

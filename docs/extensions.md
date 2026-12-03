@@ -16,4 +16,4 @@ Extensions with a repository of their own:
 > [!CAUTION]
 > **An extension runs programs on the machine with the rights of FetchBox**, so install only what you trust. For that reason extensions are **off while `--no-auth` is used**, and `--plugins off` switches them off entirely. In the Docker image (which has no shell or interpreter) an extension can only run programs it brings or downloads itself.
 
-Writing one needs no SDK: a folder with a `plugin.json`. The [author's guide](../plugins/README.md) covers the manifest, dependencies, resolvers, hooks, a long-running program, the interface and the store (which is also where metrics for VictoriaMetrics and an MCP bridge would fit).
+Writing one needs no SDK: a folder with a `plugin.json`. The [guide for extension authors](../plugins/README.md) covers the manifest, dependencies, resolvers, hooks, a long-running program, the interface and the store (which is also where metrics for VictoriaMetrics and an MCP bridge would fit).

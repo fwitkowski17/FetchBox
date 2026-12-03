@@ -113,7 +113,7 @@ Each one earns its place: `tokio` + `axum` (one async stack), `reqwest` with `ru
 
 ## Releasing
 
-Maintainers: a release is a version change that reaches `main`.
+Releases are made by the maintainers: a release is a version change that reaches `main`.
 
 ```bash
 scripts/bump-version.sh 0.7.0     # Cargo.toml, Cargo.lock, web/package.json and its lock, docs/openapi.json

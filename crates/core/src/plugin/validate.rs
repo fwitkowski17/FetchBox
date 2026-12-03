@@ -593,7 +593,6 @@ pub fn validate(m: &Manifest) -> Check {
         }
     }
 
-    // Dependencies.
     if m.dependencies.len() > 16 {
         return Err("more than 16 dependencies".into());
     }
@@ -760,7 +759,6 @@ pub fn validate(m: &Manifest) -> Check {
         }
     }
 
-    // Interface.
     if m.ui.kind == UiKind::Iframe {
         return Err("ui.kind \"iframe\" is not supported in this version".into());
     }
@@ -792,7 +790,6 @@ pub fn validate(m: &Manifest) -> Check {
         }
     }
 
-    // Translations.
     let texts: usize = m.i18n.values().map(|t| t.len()).sum();
     if texts > 4000 {
         return Err("more than 4000 translated texts".into());
@@ -1142,7 +1139,6 @@ mod tests {
                 "{bad}: {e}"
             );
         }
-        // These are fine.
         for ok in ["bin/tool", "${plugin_dir}/bin/tool", "${dep:tool}"] {
             let mut v = base();
             v["resolvers"][0]["probe"]["command"] = ok.into();

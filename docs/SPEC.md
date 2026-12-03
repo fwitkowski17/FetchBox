@@ -304,7 +304,7 @@ mount points). Each such folder is a **disk**; the download directory itself (em
   mount point that did not mount looks like; folders with files in them are the user's own and are not mentioned. The UI shows them in
   Settings (the "Download disk" card is shown whenever there is a warning) and in the first-run step (which also appears, as "Check the
   download folder" without a choice, when there is only a warning). `warning_for` is a pure function and tested with made-up devices;
-  Docker itself was not run for this. Not caught: a host path that is a mounted disk of the wrong kind, a disk on the same device as the
+  This has not been verified against a running Docker. Not caught: a host path that is a mounted disk of the wrong kind, a disk on the same device as the
   host data on purpose (a false alarm), Podman keeping its hosts file elsewhere (no alarm).
 - **Torrents.** A torrent has its own disk: `torrents.disk` and `torrents.output` (migration 0015, both `''` for every torrent from
   before; `output` is the folder the engine writes to, relative to the download directory, `''` = the engine's own `torrents/` folder).
@@ -994,8 +994,8 @@ no web UI of its own). It does not implement the `Downloader` trait of 6.1, whos
 ### 6.15 Extensions (plugins)
 
 An extension adds sources of downloads, reactions to events, programs that run next to FetchBox, and buttons, dialogs
-and settings of its own, without being part of FetchBox. The author's guide is [`plugins/README.md`](../plugins/README.md);
-this section is what the program does. Chosen with the maintainer: **a manifest plus external processes** (no WASM, no
+and settings of its own, without being part of FetchBox. The guide for extension authors is [`plugins/README.md`](../plugins/README.md);
+this section is what the program does. Design decisions: **a manifest plus external processes** (no WASM, no
 code in the page), a **JSON** manifest, a **declarative** interface drawn by the host (`ui.kind = "iframe"` is reserved for
 later), and for the first version the foundation, a built-in store and one reference extension (`yt-dlp`, since moved to a repository of its own as
 `youtube-downloader`, https://github.com/fwitkowski17/youtube-downloader). Metrics for
@@ -1135,7 +1135,7 @@ VictoriaMetrics and an MCP bridge are later extensions that need nothing new fro
     macOS, uploads them with `SHA2-256SUMS` and a ZIP of the plugin whose `github.tag` is set to the release and whose `github.sha256` holds the hash of
     each program it built (read from `SHA2-256SUMS`; `sha256_asset` stays for an older FetchBox), and prints the ZIP's SHA-256 for the store catalog. The check
     job also refuses a `github.repo` that is not the repository the workflow runs in (a leftover `OWNER/<id>`). The trust chain: the ZIP's hash pins `plugin.json`,
-    the approved `plugin.json` pins the programs. The workflows were not run on GitHub; the `pin` and `guard` shell blocks of `release.yml` are run by a test (with `jq` and bash 4; it skips without them) and the musl build was run by hand.
+    the approved `plugin.json` pins the programs. The workflows have not been verified on GitHub; the `pin` and `guard` shell blocks of `release.yml` are run by a test (with `jq` and bash 4; it skips without them) and the musl build was verified manually.
   - **`fetchbox plugin link [project] [--dependency id] [--bin path]`** (`server/src/link.rs`, `fetchbox_plugins::deps::link_local`) is how an
     author tries a project before a release exists: it copies `plugin.json` into `<data>/plugins/<id>/` and links the built program (default
     `target/release/<dependency>`) to the dependency's place, with an install record (`local build`, host `local`), so enabling the plugin
