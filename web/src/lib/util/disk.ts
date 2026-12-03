@@ -12,6 +12,8 @@ export interface DiskView {
   used: number;
   /** Share that unfinished downloads will still fill (capped at what is free), 0..1. */
   reserved: number;
+  /** Share of the free space that unfinished downloads will fill (1 when they do not fit), 0..1. */
+  fill: number;
   level: DiskLevel;
   /** Bytes the unfinished downloads need beyond the free space; 0 when everything fits. */
   short: number;
@@ -23,9 +25,10 @@ export function diskView(d: DiskSpace): DiskView {
   const usedBytes = Math.max(0, d.total - d.available);
   const used = d.total > 0 ? clamp01(usedBytes / d.total) : 0;
   const reserved = d.total > 0 ? clamp01(Math.min(d.reserved, d.available) / d.total) : 0;
+  const fill = d.reserved <= 0 ? 0 : d.available > 0 ? clamp01(d.reserved / d.available) : 1;
   const short = Math.max(0, d.reserved - d.available);
   let level: DiskLevel = 'ok';
   if (short > 0 || used >= FULL_AT) level = 'full';
   else if (used >= WARN_AT) level = 'warn';
-  return { used, reserved, level, short };
+  return { used, reserved, fill, level, short };
 }
