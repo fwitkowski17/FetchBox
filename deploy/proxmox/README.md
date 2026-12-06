@@ -14,7 +14,7 @@ deploy/proxmox/
 Run on the Proxmox host (as root). The engine is fetched from community-scripts; `COMMUNITY_SCRIPTS_URL` makes it take **this** repository's `ct/` and `install/` scripts instead of theirs:
 
 ```bash
-export COMMUNITY_SCRIPTS_URL=https://raw.githubusercontent.com/fwitkowski17/WebDownloadManager/main/deploy/proxmox
+export COMMUNITY_SCRIPTS_URL=https://raw.githubusercontent.com/fwitkowski17/FetchBox/main/deploy/proxmox
 bash -c "$(curl -fsSL $COMMUNITY_SCRIPTS_URL/ct/fetchbox.sh)"
 ```
 
@@ -26,7 +26,7 @@ The defaults are 1 CPU core, 512 MB RAM and 8 GB disk, Debian 13, unprivileged (
 
 ### Why Debian, not Alpine
 
-FetchBox is a normal glibc program (the release binaries are built on Debian 12, so that they also run on Debian 12 and 13, Ubuntu 22.04 and newer and Raspberry Pi OS; the container itself is Debian 13), systemd keeps it running, and the framework's defaults are Debian. Alpine uses musl and OpenRC: it would need a separate static (musl) build in the release and another service definition, to save about 100 MB; nothing here is tested on it. If you want it, it is a separate piece of work.
+The container stays Debian: the installer uses the `.deb`, systemd keeps FetchBox running, and the framework's defaults are Debian (the release binaries are built on Debian 12, so that they also run on Debian 12 and 13, Ubuntu 22.04 and newer and Raspberry Pi OS; the container itself is Debian 13). FetchBox does run on Alpine (musl, OpenRC), but there is no Alpine installer for Proxmox: in an Alpine container use `deploy/install.sh` (see the main README, "Alpine"). It saves about 100 MB of disk.
 
 ### What ends up in the container
 
@@ -72,7 +72,7 @@ The container has no port published by itself: torrents work, but few peers can 
 
 ## Update and everyday use
 
-In the container (the console of the CT) run `update`: it looks for a newer release, downloads its `.deb`, checks it and installs it over the old one; the package restarts the service. The database, the settings and the downloads stay. (A container made by the first versions of this installer kept the program in `/opt/fetchbox`; `update` moves it to the package once, carrying the database and the settings over.) `apt` does not know about GitHub releases, so `apt upgrade` does not update FetchBox: use `update`. If `update` cannot find the script (it uses `COMMUNITY_SCRIPTS_URL` as it was when the container was made), run it by hand: `bash -c "$(curl -fsSL https://raw.githubusercontent.com/fwitkowski17/WebDownloadManager/main/deploy/proxmox/ct/fetchbox.sh)"` inside the container.
+In the container (the console of the CT) run `update`: it looks for a newer release, downloads its `.deb`, checks it and installs it over the old one; the package restarts the service. The database, the settings and the downloads stay. (A container made by the first versions of this installer kept the program in `/opt/fetchbox`; `update` moves it to the package once, carrying the database and the settings over.) `apt` does not know about GitHub releases, so `apt upgrade` does not update FetchBox: use `update`. If `update` cannot find the script (it uses `COMMUNITY_SCRIPTS_URL` as it was when the container was made), run it by hand: `bash -c "$(curl -fsSL https://raw.githubusercontent.com/fwitkowski17/FetchBox/main/deploy/proxmox/ct/fetchbox.sh)"` inside the container.
 
 | What | Command (in the container) |
 | --- | --- |
@@ -85,4 +85,4 @@ Put a reverse proxy with HTTPS in front of it when it is reachable beyond your L
 
 ## Status
 
-Written to follow the structure of the community-scripts scripts, but **not tried on a real Proxmox host yet**, and the release workflow has not run on GitHub yet either. What is checked: the scripts pass `shellcheck` and `bash -n`, the workflows pass `actionlint`, the helper logic (mapping the downloads folder, user ids, finding the `.deb` of the latest release) is tested against stubs, the package is built, installed, started and removed on a clean system by the workflows (the same steps were run locally on Ubuntu), and the application itself is tested in the repository. Not tried: the container install and `update` themselves, including the move of an old `/opt/fetchbox` installation. Report or fix what a real run turns up. These scripts are not part of the community-scripts project.
+The scripts follow the structure of the community-scripts scripts. The container installation and `update`, including the move of an old `/opt/fetchbox` installation, have been tested on a real Proxmox host and work. What is checked: the scripts pass `shellcheck` and `bash -n`, the workflows pass `actionlint`, the helper logic (mapping the downloads folder, user ids, finding the `.deb` of the latest release) is tested against stubs, the package is built, installed, started and removed on a clean system by the workflows (the same steps have also been verified on Ubuntu), and the application itself is tested in the repository. Bug reports and fixes from real installations are welcome. These scripts are not part of the community-scripts project.

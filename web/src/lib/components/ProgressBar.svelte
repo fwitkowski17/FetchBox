@@ -11,33 +11,23 @@
   let { value, status, label }: Props = $props();
 
   const FILL: Record<Status, string> = {
-    queued: 'bg-muted',
-    downloading: 'bg-accent',
-    paused: 'bg-warning',
-    verifying: 'bg-accent',
-    completed: 'bg-success',
-    failed: 'bg-danger',
-    cancelled: 'bg-danger',
+    queued: 'var(--muted)',
+    downloading: 'var(--accent)',
+    paused: 'var(--warning)',
+    verifying: 'var(--accent)',
+    completed: 'var(--success)',
+    failed: 'var(--danger)',
+    cancelled: 'var(--danger)',
   };
 
   const indeterminate = $derived(value === null && status === 'downloading');
   const percent = $derived(value === null ? 0 : Math.round(value * 1000) / 10);
 </script>
 
-<div
-  class="h-1.5 overflow-hidden rounded-full bg-surface-2"
-  role="progressbar"
+<progress
+  class="fb-progress"
   aria-label={label}
-  aria-valuemin={0}
-  aria-valuemax={100}
-  aria-valuenow={indeterminate || value === null ? undefined : Math.floor(percent)}
->
-  <div
-    class={[
-      'h-full rounded-full transition-[width] duration-500 ease-out',
-      FILL[status],
-      indeterminate && 'w-1/3 animate-slide',
-    ]}
-    style:width={indeterminate ? undefined : `${percent}%`}
-  ></div>
-</div>
+  max={100}
+  value={indeterminate ? undefined : percent}
+  style:--progress-bar-fill={FILL[status]}
+></progress>

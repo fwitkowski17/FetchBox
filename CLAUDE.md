@@ -16,7 +16,7 @@ The user (Filip) communicates in Polish. Reply in Polish. Code, identifiers, com
   - `core` — models, categories, `Downloader` trait, scheduler, rate limiter. No HTTP, no SQL, no axum.
   - `http_engine` — segmented HTTP download with `Range`, pause/resume.
   - `torrent_engine` — adapter over `librqbit` (magnet + `.torrent`), see SPEC 6.13. Torrents are not downloads: own list, table, API and page.
-  - `plugins` — extensions (SPEC 6.15): archives, dependencies, commands, the long-running program, the store catalog. No SQL, no axum. `test_plugin` is a stand-in program for its tests; `plugins/` (top level) has the author's guide and the extensions that ship.
+  - `plugins` — extensions (SPEC 6.15): archives, dependencies, commands, the long-running program, the store catalog. No SQL, no axum. `test_plugin` is a stand-in program for its tests; `plugins/` (top level) has the guide for extension authors and the extensions that ship.
   - `storage` — SQLite (`rusqlite` or `sqlx`), migrations, repositories.
   - `api` — axum routes, SSE, auth, OpenAPI (`utoipa`).
   - `server` — binary: wires everything, embeds frontend, CLI (`clap`).
@@ -27,8 +27,8 @@ The user (Filip) communicates in Polish. Reply in Polish. Code, identifiers, com
 - Backend check: `cargo check --workspace`
 - Backend tests: `cargo test --workspace`
 - Lint: `cargo clippy --workspace --all-targets -- -D warnings` and `cargo fmt --all --check`
-- Frontend dev: `cd web && npm run dev` (Vite proxies `/api` to `127.0.0.1:8080`)
-- Frontend check: `cd web && npm run check`
+- Frontend dev: `cd web && pnpm run dev` (Vite proxies `/api` to `127.0.0.1:8080`)
+- Frontend check: `cd web && pnpm run check`
 - Full build: `./scripts/build.sh` (web build, then `cargo build --release`)
 - Dev backend: `cargo run -p server -- --data-dir ./.dev/data --download-dir ./.dev/downloads`
 - New extension project: `cargo new-plugin <id> [-t hook|resolver|process] -r owner/name -o <dir>` (same as `fetchbox plugin new`); try it in the dev backend with `cargo plugin-link <dir>` after `cargo build --release` there (SPEC 6.15)

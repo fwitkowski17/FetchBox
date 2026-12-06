@@ -2,7 +2,7 @@
 //!
 //! Hashed build output (`assets/*`) never changes under its name, so browsers may keep it for good
 //! and a repeat visit loads nothing but `index.html` (revalidated by `ETag`, a `304` with no body).
-//! Text files are served precompressed: `npm run build` writes `<file>.br` and `<file>.gz` next
+//! Text files are served precompressed: `pnpm run build` writes `<file>.br` and `<file>.gz` next
 //! to each of them (see `web/vite.config.ts`), so there is no compression work at request time on
 //! small hardware. Without those files (a plain dev build) everything is simply served as is.
 

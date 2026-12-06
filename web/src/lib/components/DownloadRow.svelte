@@ -152,7 +152,7 @@
     {d.size != null ? i18n.bytes(d.size) : d.downloaded > 0 ? i18n.bytes(d.downloaded) : '—'}
   </td>
 
-  <td class={[CELL, 'text-right text-sm whitespace-nowrap tabular-nums max-lg:hidden']} data-part="col-speed">
+  <td class={[CELL, 'text-right text-sm font-semibold whitespace-nowrap text-accent tabular-nums max-lg:hidden']} data-part="col-speed">
     {live ? i18n.speed(speed) : ''}
   </td>
 

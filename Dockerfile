@@ -3,16 +3,20 @@
 # --- Stage 1: frontend (Node exists only here, never in the final image)
 FROM node:22-trixie-slim AS web
 WORKDIR /app/web
-COPY web/package.json web/package-lock.json ./
-RUN npm ci
+# Corepack fetches the pnpm version named in package.json ("packageManager").
+RUN corepack enable
+COPY web/package.json web/pnpm-lock.yaml ./
+RUN pnpm install --frozen-lockfile
 COPY web/ ./
-RUN npm run build
+RUN pnpm run build
 
 # --- Stage 2: backend (embeds web/dist at compile time)
 FROM rust:1-trixie AS build
 WORKDIR /app
 COPY Cargo.toml Cargo.lock rust-toolchain.toml rustfmt.toml ./
 COPY crates ./crates
+# Patched upstream crate that Cargo.toml points at with [patch.crates-io] (SPEC 6.13).
+COPY vendor ./vendor
 # Plugins that ship inside the binary (embedded at compile time).
 COPY plugins ./plugins
 COPY --from=web /app/web/dist ./web/dist

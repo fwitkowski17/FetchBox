@@ -211,7 +211,10 @@ mod tests {
     /// 2026-10-15 12:00:00 UTC.
     const NOW: i64 = 1_792_065_600;
 
-    #[allow(clippy::too_many_arguments)] // a test fixture: one row, every column
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "a test fixture: one row, every column"
+    )]
     fn history(
         conn: &Connection,
         id: i64,

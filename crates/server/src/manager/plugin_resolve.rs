@@ -189,7 +189,10 @@ impl Manager {
         mapping::map_result(&value, map).map_err(fail)
     }
 
-    #[allow(clippy::too_many_arguments)]
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "private helper; the arguments are already borrowed from the caller"
+    )]
     fn describe(
         &self,
         host: &Host,

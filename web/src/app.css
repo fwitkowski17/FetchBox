@@ -28,24 +28,27 @@
 :root {
   color-scheme: light;
 
-  --bg: #f4f6f9;
+  --bg: #f3f5f9;
   --surface: #ffffff;
-  --surface-2: #eef1f5;
-  --border: #d9dee6;
-  --text: #141821;
-  --muted: #566070;
+  --surface-2: #edf0f6;
+  --border: #d5dce6;
+  --text: #111622;
+  --muted: #525d70;
   --accent-l: 0.51;
   --accent-c: 0.19;
   --accent-contrast: #ffffff;
-  --soft-mix: 14%;
-  --success: #17794a;
+  --soft-mix: 13%;
+  --success: #157a49;
   --success-soft: #d9f3e5;
   --warning: #8f5400;
   --warning-soft: #fbecc9;
   --danger: #bf2626;
   --danger-soft: #fbe0e0;
-  --shadow: 0 1px 2px rgb(16 24 40 / 6%), 0 2px 8px rgb(16 24 40 / 6%);
-  --backdrop: rgb(10 14 22 / 45%);
+  --shadow: 0 1px 2px rgb(15 23 42 / 5%), 0 4px 12px -2px rgb(15 23 42 / 6%);
+  --shadow-hover: 0 4px 12px -2px rgb(15 23 42 / 9%), 0 12px 24px -6px rgb(15 23 42 / 8%);
+  --backdrop: rgb(10 14 22 / 48%);
+  --scrollbar-thumb: #8490a3;
+  --scrollbar-track: transparent;
 
   --cat-photo: #c2316f;
   --cat-music: #7b45d6;
@@ -61,24 +64,27 @@
 :root[data-theme='dark'] {
   color-scheme: dark;
 
-  --bg: #0e1116;
-  --surface: #171b22;
-  --surface-2: #1f2530;
-  --border: #2a3140;
-  --text: #e7eaf0;
-  --muted: #9aa5b5;
+  --bg: #0c0f15;
+  --surface: #141923;
+  --surface-2: #1c2230;
+  --border: #283142;
+  --text: #edf0f6;
+  --muted: #98a4b8;
   --accent-l: 0.76;
   --accent-c: 0.14;
   --accent-contrast: #070b13;
-  --soft-mix: 20%;
+  --soft-mix: 18%;
   --success: #52c98e;
-  --success-soft: #153326;
+  --success-soft: #143326;
   --warning: #f0b84f;
   --warning-soft: #3a2d10;
   --danger: #ff7a7a;
   --danger-soft: #3d1b1e;
-  --shadow: 0 1px 2px rgb(0 0 0 / 40%), 0 2px 10px rgb(0 0 0 / 30%);
-  --backdrop: rgb(0 0 0 / 60%);
+  --shadow: 0 1px 0 rgb(255 255 255 / 4%) inset, 0 2px 8px rgb(0 0 0 / 32%);
+  --shadow-hover: 0 1px 0 rgb(255 255 255 / 7%) inset, 0 8px 24px -4px rgb(0 0 0 / 48%);
+  --backdrop: rgb(0 0 0 / 64%);
+  --scrollbar-thumb: #69768d;
+  --scrollbar-track: transparent;
 
   --cat-photo: #f07ab0;
   --cat-music: #b18cff;
@@ -92,24 +98,27 @@
   :root:not([data-theme='light']) {
     color-scheme: dark;
 
-    --bg: #0e1116;
-    --surface: #171b22;
-    --surface-2: #1f2530;
-    --border: #2a3140;
-    --text: #e7eaf0;
-    --muted: #9aa5b5;
+    --bg: #0c0f15;
+    --surface: #141923;
+    --surface-2: #1c2230;
+    --border: #283142;
+    --text: #edf0f6;
+    --muted: #98a4b8;
     --accent-l: 0.76;
     --accent-c: 0.14;
     --accent-contrast: #070b13;
-    --soft-mix: 20%;
+    --soft-mix: 18%;
     --success: #52c98e;
-    --success-soft: #153326;
+    --success-soft: #143326;
     --warning: #f0b84f;
     --warning-soft: #3a2d10;
     --danger: #ff7a7a;
     --danger-soft: #3d1b1e;
-    --shadow: 0 1px 2px rgb(0 0 0 / 40%), 0 2px 10px rgb(0 0 0 / 30%);
-    --backdrop: rgb(0 0 0 / 60%);
+    --shadow: 0 1px 0 rgb(255 255 255 / 4%) inset, 0 2px 8px rgb(0 0 0 / 32%);
+    --shadow-hover: 0 1px 0 rgb(255 255 255 / 7%) inset, 0 8px 24px -4px rgb(0 0 0 / 48%);
+    --backdrop: rgb(0 0 0 / 64%);
+    --scrollbar-thumb: #69768d;
+    --scrollbar-track: transparent;
 
     --cat-photo: #f07ab0;
     --cat-music: #b18cff;
@@ -126,11 +135,11 @@
   color-scheme: dark;
 
   --bg: #000000;
-  --surface: #0b0c0e;
-  --surface-2: #15171b;
-  --border: #23262d;
-  --text: #eceef2;
-  --muted: #9aa3b0;
+  --surface: #0a0c10;
+  --surface-2: #14171e;
+  --border: #242934;
+  --text: #f0f2f7;
+  --muted: #9aa3b2;
   --accent-l: 0.76;
   --accent-c: 0.14;
   --accent-contrast: #070b13;
@@ -141,8 +150,11 @@
   --warning-soft: #2c220b;
   --danger: #ff7a7a;
   --danger-soft: #331618;
-  --shadow: 0 0 0 1px rgb(255 255 255 / 4%);
-  --backdrop: rgb(0 0 0 / 75%);
+  --shadow: 0 1px 0 rgb(255 255 255 / 5%) inset, 0 0 0 1px rgb(255 255 255 / 3%);
+  --shadow-hover: 0 1px 0 rgb(255 255 255 / 9%) inset, 0 8px 24px rgb(0 0 0 / 70%);
+  --backdrop: rgb(0 0 0 / 78%);
+  --scrollbar-thumb: #667082;
+  --scrollbar-track: transparent;
 
   --cat-photo: #f07ab0;
   --cat-music: #b18cff;
@@ -158,6 +170,8 @@
 :root {
   --accent: oklch(var(--accent-l) calc(var(--accent-c) * var(--accent-k, 1)) var(--accent-h, 258));
   --accent-soft: color-mix(in oklab, var(--accent) var(--soft-mix), var(--surface));
+  --accent-glow: color-mix(in oklab, var(--accent) 16%, transparent);
+  --accent-border: color-mix(in oklab, var(--accent) 42%, var(--border));
 }
 
 /* ---- Tailwind: utilities read the theme variables above, so `bg-surface`, `text-muted`,
@@ -189,6 +203,7 @@
   --color-cat-other: var(--cat-other);
 
   --shadow-card: var(--shadow);
+  --shadow-card-hover: var(--shadow-hover);
 
   --animate-slide: slide 1.4s ease-in-out infinite;
 
@@ -255,7 +270,7 @@
 
   .input,
   .select {
-    @apply min-h-11 w-full rounded-lg border border-border bg-surface px-3 py-2 transition-colors;
+    @apply min-h-11 w-full rounded-xl border border-border bg-surface px-3.5 py-2 transition-[border-color,box-shadow,background-color] duration-150;
   }
 
   .input::placeholder {
@@ -274,7 +289,7 @@
 
   .input:hover:not(:disabled):not(:focus-visible),
   .select:hover:not(:disabled):not(:focus-visible) {
-    border-color: color-mix(in oklab, var(--border) 60%, var(--muted));
+    border-color: color-mix(in oklab, var(--border) 55%, var(--muted));
   }
 
   input[type='number'].input {
@@ -291,16 +306,20 @@
   .input:focus-visible,
   .select:focus-visible {
     @apply border-accent outline-offset-0;
+    box-shadow: 0 0 0 3px var(--accent-glow);
   }
 
   .btn {
-    @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-border bg-surface px-4 py-2 font-semibold no-underline transition-[background-color,border-color,filter,transform] duration-150;
+    @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-border bg-surface px-4 py-2 text-sm font-semibold no-underline transition-[background-color,border-color,box-shadow,filter,transform] duration-150;
     @apply not-disabled:active:scale-[0.98];
-    @apply hover:bg-surface-2 disabled:cursor-not-allowed disabled:opacity-55 disabled:hover:bg-surface;
+    @apply hover:border-[color-mix(in_oklab,var(--border)_55%,var(--muted))] hover:bg-surface-2 disabled:cursor-not-allowed disabled:opacity-55 disabled:hover:bg-surface;
   }
 
   .btn.primary {
-    @apply border-accent bg-accent text-accent-contrast hover:bg-accent hover:brightness-110 disabled:hover:bg-accent;
+    @apply border-accent bg-accent text-accent-contrast hover:border-accent hover:bg-accent hover:brightness-110 disabled:hover:bg-accent;
+    box-shadow:
+      0 1px 0 rgb(255 255 255 / 20%) inset,
+      0 2px 10px -2px color-mix(in oklab, var(--accent) 45%, transparent);
   }
 
   .btn.danger {
@@ -312,11 +331,125 @@
   }
 
   .btn.ghost {
-    @apply border-transparent bg-transparent hover:bg-surface-2;
+    @apply border-transparent bg-transparent hover:border-transparent hover:bg-surface-2;
   }
 
   .btn.icon {
     @apply w-11 px-0;
+  }
+
+  /* Subtle ambient glow at the top of the main workspace, tinted by the user's accent hue. */
+  .dashboard-shell {
+    background-image: radial-gradient(
+      60rem 22rem at 50% -6rem,
+      color-mix(in oklab, var(--accent) 9%, transparent),
+      transparent 70%
+    );
+  }
+
+  /* Standard styled scrollbar with >= 3:1 thumb contrast and legacy WebKit fallback. */
+  .scroller {
+    scrollbar-width: thin;
+    scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
+  }
+}
+
+@supports not (scrollbar-color: auto) {
+  .scroller {
+    scrollbar-width: auto;
+  }
+
+  .scroller::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+
+  .scroller::-webkit-scrollbar-thumb {
+    background: var(--scrollbar-thumb);
+    border-radius: 9999px;
+  }
+
+  .scroller::-webkit-scrollbar-track {
+    background: var(--scrollbar-track);
+  }
+}
+
+/* Native <progress> bar with custom styling, cqi-based indeterminate motion, and RTL mirroring. */
+progress.fb-progress {
+  appearance: none;
+  border: 0 solid;
+  overflow: clip;
+  display: block;
+  width: 100%;
+  height: 0.4375rem;
+  container-type: inline-size;
+  --progress-bar-radius: 1e5px;
+  --progress-bar-indeterminate-size: 32%;
+  --progress-bar-indeterminate-animation-duration: 1.4s;
+  border-radius: var(--progress-bar-radius);
+  background: var(--progress-bar-track, var(--surface-2));
+  box-shadow: inset 0 1px 2px rgb(0 0 0 / 8%);
+}
+
+progress.fb-progress:dir(rtl) {
+  --progress-bar-indeterminate-animation: progress-bar-indeterminate
+    var(--progress-bar-indeterminate-animation-duration) infinite linear reverse;
+}
+
+progress.fb-progress:indeterminate {
+  --progress-bar-animation: var(
+    --progress-bar-indeterminate-animation,
+    progress-bar-indeterminate var(--progress-bar-indeterminate-animation-duration) infinite linear
+  );
+}
+
+progress.fb-progress::-webkit-progress-bar {
+  background: transparent;
+}
+
+progress.fb-progress::-webkit-progress-value {
+  background: var(--progress-bar-fill, var(--accent));
+  border-radius: var(--progress-bar-radius);
+  transition: inline-size 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+  animation: var(--progress-bar-animation, revert-rule);
+}
+
+progress.fb-progress::-moz-progress-bar {
+  background: var(--progress-bar-fill, var(--accent));
+  border-radius: var(--progress-bar-radius);
+  transition: inline-size 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+  animation: var(--progress-bar-animation, revert-rule);
+}
+
+@keyframes progress-bar-indeterminate {
+  from,
+  to {
+    inline-size: var(--progress-bar-indeterminate-size);
+    margin-right: auto;
+  }
+  from {
+    translate: -100%;
+  }
+  to {
+    translate: 100cqi;
+  }
+}
+
+@media (forced-colors: active) {
+  .dashboard-shell {
+    background-image: none;
+  }
+
+  progress.fb-progress {
+    border: 1px solid CanvasText;
+  }
+
+  progress.fb-progress::-webkit-progress-value {
+    background: Highlight;
+  }
+
+  progress.fb-progress::-moz-progress-bar {
+    background: Highlight;
   }
 }
 
@@ -375,6 +508,21 @@ dialog[data-modal][data-closing]::backdrop {
   /* A spinner is not decoration: it says "still trying". Slower and calmer, but not frozen. */
   .spinner {
     animation-duration: 2.4s !important;
+    animation-iteration-count: infinite !important;
+  }
+
+  /* Indeterminate <progress> must stay animated (slowed down) so Chromium doesn't collapse its fill to 0. */
+  progress.fb-progress {
+    --progress-bar-indeterminate-animation-duration: 10s;
+  }
+
+  progress.fb-progress:indeterminate::-webkit-progress-value {
+    animation-duration: 10s !important;
+    animation-iteration-count: infinite !important;
+  }
+
+  progress.fb-progress:indeterminate::-moz-progress-bar {
+    animation-duration: 10s !important;
     animation-iteration-count: infinite !important;
   }
 }

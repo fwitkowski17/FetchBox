@@ -1,18 +1,21 @@
 #!/usr/bin/env bash
-# Installs FetchBox on a Linux host as a systemd service: downloads the release binary, creates a
-# service user and the folders, writes the unit and starts it. Nothing is compiled.
+# Installs FetchBox on a Linux host as a service (systemd, or OpenRC on Alpine): downloads the release
+# binary, creates a service user and the folders, writes the unit or init script and starts it. Nothing
+# is compiled. On Alpine (musl) the musl build is chosen by itself; needs `apk add bash curl` first.
 #
-#   curl -fsSL https://raw.githubusercontent.com/fwitkowski17/WebDownloadManager/main/deploy/install.sh | sudo bash
+#   curl -fsSL https://raw.githubusercontent.com/fwitkowski17/FetchBox/main/deploy/install.sh | sudo bash
 #   curl -fsSL .../install.sh | sudo bash -s -- install --port 9000 --download-dir /mnt/nas/downloads
 #   sudo ./install.sh update
 #   sudo ./install.sh uninstall [--purge]
 #
-# Run `./install.sh help` for all options. Needs root, systemd, curl (or wget), tar and sha256sum.
+# Run `./install.sh help` for all options. Needs root, bash, systemd or OpenRC, curl (or wget), tar and
+# sha256sum.
 #
 # Layout:
 #   /usr/local/bin/fetchbox               the program (the web app is inside it)
 #   /etc/fetchbox/fetchbox.env            settings read by the service (kept by update and uninstall)
-#   /etc/systemd/system/fetchbox.service  the unit (written by `install`)
+#   /etc/systemd/system/fetchbox.service  the unit (written by `install`; OpenRC: /etc/init.d/fetchbox,
+#                                         log in /var/log/fetchbox.log)
 #   /var/lib/fetchbox                     the database
 #   /var/lib/fetchbox/downloads           downloads, unless --download-dir says otherwise
 
@@ -21,12 +24,14 @@
 main() {
   set -euo pipefail
 
-  local REPO="fwitkowski17/WebDownloadManager"
+  local REPO="fwitkowski17/FetchBox"
   local RELEASES="${FETCHBOX_RELEASES_URL:-https://github.com/${REPO}/releases}"
   local BIN="/usr/local/bin/fetchbox"
   local CONF_DIR="/etc/fetchbox"
   local ENV_FILE="${CONF_DIR}/fetchbox.env"
   local UNIT="/etc/systemd/system/fetchbox.service"
+  local INITD="/etc/init.d/fetchbox"
+  local LOGFILE="/var/log/fetchbox.log"
   local DATA_DIR="/var/lib/fetchbox"
 
   local action="install" version="latest" port="8080" download_dir="" svc_user="fetchbox"
@@ -39,7 +44,7 @@ main() {
 
   usage() {
     cat <<'EOT'
-FetchBox installer for a Linux host with systemd.
+FetchBox installer for a Linux host with systemd, or with OpenRC (Alpine).
 
 Usage: install.sh [install|update|uninstall|help] [options]
 
@@ -125,7 +130,15 @@ EOT
 
   [[ "$(id -u)" -eq 0 ]] || die "run as root (sudo)"
   [[ "$(uname -s)" == Linux ]] || die "Linux only"
-  command -v systemctl >/dev/null || die "systemd is required (systemctl not found)"
+  # The init system: systemd, or OpenRC (Alpine).
+  local init=""
+  if command -v systemctl >/dev/null; then
+    init="systemd"
+  elif command -v rc-service >/dev/null; then
+    init="openrc"
+  else
+    die "systemd or OpenRC is required (neither systemctl nor rc-service found)"
+  fi
 
   # A DEB or RPM of FetchBox owns /usr/bin/fetchbox and its own unit: two installs would fight.
   if { command -v dpkg-query >/dev/null && dpkg-query -W fetchbox >/dev/null 2>&1; } ||
@@ -144,12 +157,23 @@ EOT
     fi
   }
 
+  is_musl() { # musl systems (Alpine) need the musl build; FETCHBOX_LIBC=musl|glibc overrides the guess
+    case "${FETCHBOX_LIBC:-}" in
+      musl) return 0 ;;
+      glibc) return 1 ;;
+    esac
+    [[ -e /etc/alpine-release ]] || { command -v ldd >/dev/null && ldd --version 2>&1 | grep -qi musl; }
+  }
+
   asset_name() {
+    local cpu libc=""
     case "$(uname -m)" in
-      x86_64 | amd64) echo "fetchbox-linux-x86_64.tar.gz" ;;
-      aarch64 | arm64) echo "fetchbox-linux-aarch64.tar.gz" ;;
+      x86_64 | amd64) cpu="x86_64" ;;
+      aarch64 | arm64) cpu="aarch64" ;;
       *) die "no release for the CPU $(uname -m) (x86_64 and aarch64 only)" ;;
     esac
+    if is_musl; then libc="musl-"; fi
+    echo "fetchbox-linux-${libc}${cpu}.tar.gz"
   }
 
   # Downloads the release, checks its checksum and unpacks the program into $tmp/fetchbox.
@@ -164,10 +188,10 @@ EOT
     say "Downloading ${asset} (${version})..."
     fetch "${base}/${asset}" "${tmp}/${asset}" || die "cannot download ${base}/${asset} (is there such a release?)"
     fetch "${base}/${asset}.sha256" "${tmp}/${asset}.sha256" || die "cannot download the checksum ${asset}.sha256"
-    (cd "$tmp" && sha256sum --check --status "${asset}.sha256") || die "the checksum of ${asset} does not match"
+    (cd "$tmp" && sha256sum -c -s "${asset}.sha256") || die "the checksum of ${asset} does not match"
     tar -xzf "${tmp}/${asset}" -C "$tmp" fetchbox || die "cannot unpack ${asset}"
     chmod 0755 "${tmp}/fetchbox"
-    # Also proves that this system can run it (glibc, CPU) before anything is replaced.
+    # Also proves that this system can run it (libc, CPU) before anything is replaced.
     "${tmp}/fetchbox" --version >/dev/null 2>&1 || die "the downloaded program does not run on this system"
   }
 
@@ -178,18 +202,23 @@ EOT
     mv -f "${BIN}.new" "$BIN"
   }
 
-  unit_user() { # the user the installed unit runs as
-    { sed -n 's/^User=//p' "$UNIT" 2>/dev/null || true; } | head -n1
+  unit_user() { # the user the installed unit or init script runs as
+    if [[ "$init" == openrc ]]; then
+      { sed -n 's/^command_user="\([^:"]*\).*/\1/p' "$INITD" 2>/dev/null || true; } | head -n1
+    else
+      { sed -n 's/^User=//p' "$UNIT" 2>/dev/null || true; } | head -n1
+    fi
   }
 
   write_env_file() {
     install -d -m 0755 "$CONF_DIR"
     [[ -e "$ENV_FILE" ]] && return 0 # settings of an earlier install are kept
     cat >"$ENV_FILE" <<'EOT'
-# Settings of the FetchBox service (read by systemd). Restart after a change: systemctl restart fetchbox
+# Settings of the FetchBox service (read by systemd, or sourced by the OpenRC init script). Restart after
+# a change: systemctl restart fetchbox (OpenRC: rc-service fetchbox restart)
 #
 # A fixed password (at least 8 characters). Leave it unset to create the account in the browser
-# on first run, with the setup code from `journalctl -u fetchbox`. A password set here wins and
+# on first run, with the setup code from `journalctl -u fetchbox` (OpenRC: /var/log/fetchbox.log). A password set here wins and
 # cannot be changed in the web interface.
 #FETCHBOX_PASSWORD=
 #
@@ -200,7 +229,7 @@ EOT
 # Port that BitTorrent peers connect to (TCP and uTP; default 6881).
 #FETCHBOX_TORRENT_PORT=6881
 #
-# Log every download, settings change and sign-in to the journal.
+# Log every download, settings change and sign-in to the journal (OpenRC: the log file).
 #FETCHBOX_LOG_ACTIVITY=true
 #
 # Log level of everything else, e.g. debug.
@@ -253,10 +282,76 @@ WantedBy=multi-user.target
 EOT
   }
 
-  setup_code() { # the one-time code the first start writes to the journal
+  write_openrc_script() {
+    cat >"$INITD" <<EOT
+#!/sbin/openrc-run
+description="FetchBox download manager"
+
+supervisor=supervise-daemon
+command="${BIN}"
+command_args="--data-dir ${DATA_DIR} --download-dir ${download_dir}"
+command_user="${svc_user}:${svc_group}"
+output_log="${LOGFILE}"
+error_log="${LOGFILE}"
+respawn_delay=3
+# Lets the service listen on a port below 1024 (--port 80) without being root (OpenRC 0.45 and newer).
+capabilities="^cap_net_bind_service"
+
+depend() {
+  need net
+  after firewall
+}
+
+start_pre() {
+  # Same variables as the systemd unit; the settings file is read last, so it can override the port.
+  set -a
+  FETCHBOX_INSTALL_METHOD=script
+  FETCHBOX_PORT=${port}
+  [ -r ${ENV_FILE} ] && . ${ENV_FILE}
+  set +a
+  checkpath --file --owner ${svc_user}:${svc_group} --mode 0640 ${LOGFILE}
+}
+EOT
+    chmod 0755 "$INITD"
+  }
+
+  write_service() { # the unit, or the OpenRC init script
+    if [[ "$init" == openrc ]]; then write_openrc_script; else write_unit; fi
+  }
+
+  service_reload() { [[ "$init" == openrc ]] || systemctl daemon-reload; }
+  service_enable_start() {
+    if [[ "$init" == openrc ]]; then
+      rc-update add fetchbox default >/dev/null
+      rc-service fetchbox start
+    else
+      systemctl enable --now fetchbox
+    fi
+  }
+  service_is_active() {
+    if [[ "$init" == openrc ]]; then rc-service fetchbox status >/dev/null 2>&1; else systemctl is-active --quiet fetchbox; fi
+  }
+  service_stop() { if [[ "$init" == openrc ]]; then rc-service fetchbox stop; else systemctl stop fetchbox; fi; }
+  service_start() { if [[ "$init" == openrc ]]; then rc-service fetchbox start; else systemctl start fetchbox; fi; }
+
+  can_write() { # can_write USER DIR
+    if command -v runuser >/dev/null; then
+      runuser -u "$1" -- test -w "$2" 2>/dev/null
+    else
+      su -s /bin/sh "$1" -c "test -w '$2'" 2>/dev/null
+    fi
+  }
+
+  host_ip() { { hostname -I 2>/dev/null || hostname -i 2>/dev/null || true; } | awk '{print $1}'; }
+
+  setup_code() { # the one-time code the first start writes to the journal (OpenRC: to the log file)
     local code="" _
     for _ in $(seq 1 20); do
-      code="$(journalctl -u fetchbox --no-pager 2>/dev/null | grep -o 'setup code [A-Z0-9]\{8\}' | tail -n1 | awk '{print $3}' || true)"
+      if [[ "$init" == openrc ]]; then
+        code="$(grep -o 'setup code [A-Z0-9]\{8\}' "$LOGFILE" 2>/dev/null | tail -n1 | awk '{print $3}' || true)"
+      else
+        code="$(journalctl -u fetchbox --no-pager 2>/dev/null | grep -o 'setup code [A-Z0-9]\{8\}' | tail -n1 | awk '{print $3}' || true)"
+      fi
       [[ -n "$code" ]] && break
       sleep 1
     done
@@ -269,10 +364,10 @@ EOT
 
   case "$action" in
     install)
-      if ((start)) && [[ ! -d /run/systemd/system ]]; then
+      if ((start)) && [[ "$init" == systemd && ! -d /run/systemd/system ]]; then
         die "systemd is not running on this host; use --no-start to only write the files"
       fi
-      [[ ! -e "$UNIT" && ! -e "$BIN" ]] || die "FetchBox is already installed. To upgrade run: install.sh update"
+      [[ ! -e "$UNIT" && ! -e "$INITD" && ! -e "$BIN" ]] || die "FetchBox is already installed. To upgrade run: install.sh update"
       [[ -n "$download_dir" ]] || download_dir="${DATA_DIR}/downloads"
       local made_user=0 svc_group
       if id -u "$svc_user" >/dev/null 2>&1; then
@@ -280,8 +375,14 @@ EOT
         [[ "$svc_user" == fetchbox ]] || say "Running as the existing user ${svc_user}."
       else
         [[ "$svc_user" == fetchbox ]] || die "the user ${svc_user} does not exist"
-        command -v useradd >/dev/null || die "useradd not found"
-        useradd --system --user-group --home-dir "$DATA_DIR" --no-create-home --shell /usr/sbin/nologin fetchbox
+        if command -v useradd >/dev/null; then
+          useradd --system --user-group --home-dir "$DATA_DIR" --no-create-home --shell /usr/sbin/nologin fetchbox
+        elif command -v adduser >/dev/null && command -v addgroup >/dev/null; then
+          addgroup -S fetchbox # busybox (Alpine)
+          adduser -S -D -H -h "$DATA_DIR" -s /sbin/nologin -G fetchbox fetchbox
+        else
+          die "neither useradd nor adduser found"
+        fi
         svc_group="fetchbox"
         made_user=1
       fi
@@ -293,36 +394,46 @@ EOT
       if [[ ! -d "$download_dir" ]]; then
         install -d -m 0755 -o "$svc_user" -g "$svc_group" "$download_dir"
       fi
-      if ! runuser -u "$svc_user" -- test -w "$download_dir" 2>/dev/null; then
+      if ! can_write "$svc_user" "$download_dir"; then
         warn "${svc_user} cannot write to ${download_dir}: give it access (chown, or an ACL with setfacl) before downloading"
       fi
       place_binary
       write_env_file
-      write_unit
-      systemctl daemon-reload
+      write_service
+      service_reload
       say "Installed ${new}."
       ((made_user)) && say "Created the service user ${svc_user}."
 
       if ((start)); then
-        systemctl enable --now fetchbox
+        service_enable_start
         local code ip
         code="$(setup_code)"
-        ip="$(hostname -I 2>/dev/null | awk '{print $1}')"
+        ip="$(host_ip)"
         say ""
         say "FetchBox is running: http://${ip:-<this host>}:${port}"
         if [[ -n "$code" ]]; then
           say "Setup code (enter it in the web interface to create the account): ${code}"
         else
-          say "Setup code: journalctl -u fetchbox | grep 'setup code'"
+          if [[ "$init" == openrc ]]; then
+            say "Setup code: grep 'setup code' ${LOGFILE}"
+          else
+            say "Setup code: journalctl -u fetchbox | grep 'setup code'"
+          fi
         fi
-        say "Settings: ${ENV_FILE}   Logs: journalctl -u fetchbox -f"
+        if [[ "$init" == openrc ]]; then
+          say "Settings: ${ENV_FILE}   Logs: tail -f ${LOGFILE}"
+        else
+          say "Settings: ${ENV_FILE}   Logs: journalctl -u fetchbox -f"
+        fi
+      elif [[ "$init" == openrc ]]; then
+        say "Not started. To start it: rc-update add fetchbox default && rc-service fetchbox start"
       else
         say "Not started. To start it: systemctl enable --now fetchbox"
       fi
       ;;
 
     update)
-      [[ -x "$BIN" && -e "$UNIT" ]] || die "FetchBox is not installed here. To install it run: install.sh"
+      [[ -x "$BIN" && ( -e "$UNIT" || -e "$INITD" ) ]] || die "FetchBox is not installed here. To install it run: install.sh"
       download_binary
       new="$(new_version)"
       old="$("$BIN" --version 2>/dev/null || true)"
@@ -331,35 +442,40 @@ EOT
         return 0
       fi
       local was_active=0
-      systemctl is-active --quiet fetchbox && was_active=1
-      ((was_active)) && systemctl stop fetchbox
+      service_is_active && was_active=1
+      ((was_active)) && service_stop
       place_binary
       # A unit written by an earlier version of this script does not tell the app how it was
       # installed; add that one line (nothing else of the unit is touched).
-      if ! grep -q '^Environment=FETCHBOX_INSTALL_METHOD=' "$UNIT"; then
+      if [[ "$init" == systemd ]] && ! grep -q '^Environment=FETCHBOX_INSTALL_METHOD=' "$UNIT"; then
         sed -i '/^EnvironmentFile=/i Environment=FETCHBOX_INSTALL_METHOD=script' "$UNIT"
         systemctl daemon-reload
       fi
-      ((was_active)) && systemctl start fetchbox
+      ((was_active)) && service_start
       say "Updated ${old:-unknown} -> ${new}. The database and the settings were not touched."
       ;;
 
     uninstall)
-      [[ -e "$UNIT" || -e "$BIN" || -e "$CONF_DIR" || -d "$DATA_DIR" ]] || die "FetchBox is not installed here"
+      [[ -e "$UNIT" || -e "$INITD" || -e "$BIN" || -e "$CONF_DIR" || -d "$DATA_DIR" ]] || die "FetchBox is not installed here"
       svc_user="$(unit_user)"
       svc_user="${svc_user:-fetchbox}"
-      if [[ -e "$UNIT" ]]; then
+      if [[ "$init" == openrc ]]; then
+        rc-service fetchbox stop 2>/dev/null || true
+        rc-update del fetchbox default 2>/dev/null || true
+        rm -f "$INITD"
+      elif [[ -e "$UNIT" ]]; then
         systemctl disable --now fetchbox 2>/dev/null || true
       fi
       rm -f "$UNIT" "$BIN"
-      systemctl daemon-reload
+      service_reload
       if ((purge)); then
         rm -rf "$DATA_DIR/fetchbox.db" "$DATA_DIR/fetchbox.db-wal" "$DATA_DIR/fetchbox.db-shm" \
           "$DATA_DIR/plugins" "$DATA_DIR/plugin-data" "$CONF_DIR"
+        rm -f "$LOGFILE"
         rmdir "$DATA_DIR" 2>/dev/null || true
         # Only the user this script created.
         if [[ "$svc_user" == fetchbox ]] && id -u fetchbox >/dev/null 2>&1; then
-          userdel fetchbox 2>/dev/null || true
+          { userdel fetchbox 2>/dev/null || deluser fetchbox 2>/dev/null || true; }
         fi
         say "Removed the service, the program, the database, the extensions and the settings. Downloaded files were left alone."
       else

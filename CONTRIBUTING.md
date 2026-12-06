@@ -1,6 +1,6 @@
 # Contributing to FetchBox
 
-Thank you for helping. Bug reports, ideas, translations and code are all welcome. For anything bigger than a small fix, please open an [issue](https://github.com/fwitkowski17/WebDownloadManager/issues) first so we can agree on the approach before you spend the time.
+Thank you for helping. Bug reports, ideas, translations and code are all welcome. For anything bigger than a small fix, please open an [issue](https://github.com/fwitkowski17/FetchBox/issues) first so we can agree on the approach before you spend the time.
 
 The specification in [docs/SPEC.md](docs/SPEC.md) is the source of truth for how FetchBox is meant to behave and why. Read the part that concerns your change; when a change alters behaviour, update the specification in the same pull request.
 
@@ -9,21 +9,21 @@ The specification in [docs/SPEC.md](docs/SPEC.md) is the source of truth for how
 You need:
 
 - **Rust**, the stable toolchain (`rust-toolchain.toml` selects it; install it with [rustup](https://rustup.rs)),
-- **Node.js 22** with npm,
+- **Node.js 22** with pnpm (`corepack enable` on Node 22.23 or newer; on an older 22 release, or on Node 25 or newer, which has no Corepack, install it as [pnpm.io](https://pnpm.io/installation) describes),
 - optionally Docker, to try the image.
 
 ```bash
-git clone https://github.com/fwitkowski17/WebDownloadManager.git
-cd WebDownloadManager
+git clone https://github.com/fwitkowski17/FetchBox.git
+cd FetchBox
 
 # backend (http://127.0.0.1:8080)
 cargo run -p server -- --data-dir ./.dev/data --download-dir ./.dev/downloads
 
 # frontend with hot reload (http://localhost:5173, /api is proxied to :8080)
-cd web && npm install && npm run dev
+cd web && pnpm install && pnpm run dev
 ```
 
-On first run the server prints a setup code ([see the README](README.md#-signing-in)); `--no-auth` skips the password while you develop.
+On first run the server prints a setup code ([see the docs](docs/configuration.md#signing-in)); `--no-auth` skips the password while you develop.
 
 ## Before you send a pull request
 
@@ -33,7 +33,7 @@ CI runs exactly this, so run it locally first:
 cargo fmt --all --check
 cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace
-cd web && npm run check && npm test && npm run build
+cd web && pnpm run check && pnpm test && pnpm run build
 ```
 
 - Keep pull requests small and focused, with small commits. Commit messages are in English, in the form `type(scope): what and why` as in the history (`feat(api): ...`, `fix(web): ...`, `docs: ...`, `build(docker): ...`).
@@ -94,7 +94,7 @@ Translations live in `web/src/lib/i18n/`, one typed dictionary per language, no 
 
 1. Copy `pl.ts` (the reference) to `de.ts` and translate the values. Keep the `{placeholders}` as they are. A message that depends on a count is an object with the plural forms of that language (`one`, `few`, `many`, `other`, whatever it needs; see `downloads.cleared`).
 2. Add one line to `locales.ts`: `{ code: 'de', name: 'Deutsch', load: async () => (await import('./de')).default }`.
-3. Run `npm run check` and `npm test`.
+3. Run `pnpm run check` and `pnpm test`.
 
 That is all: the language appears in Settings, is loaded on demand as its own small chunk, and is picked automatically when it matches the browser language. Polish is the reference translation (new texts are written in it first); `en.ts` is where the keys are declared in code, and the compiler rejects a missing or misspelled key, and the tests reject a changed placeholder or a missing plural form. Then add the language to the table in the README.
 
@@ -113,10 +113,10 @@ Each one earns its place: `tokio` + `axum` (one async stack), `reqwest` with `ru
 
 ## Releasing
 
-Maintainers: a release is a version change that reaches `main`.
+Releases are made by the maintainers: a release is a version change that reaches `main`.
 
 ```bash
-scripts/bump-version.sh 0.7.0     # Cargo.toml, Cargo.lock, web/package.json and its lock, docs/openapi.json
+scripts/bump-version.sh 0.7.0     # Cargo.toml, Cargo.lock, web/package.json, docs/openapi.json
 git checkout -b release-0.7.0 && git commit -am "Release 0.7.0" && git push -u origin release-0.7.0
 # open a pull request and merge it
 ```

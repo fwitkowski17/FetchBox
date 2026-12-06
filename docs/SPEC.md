@@ -83,11 +83,12 @@ FetchBox/
 ├── plugins/                   # README.md (guide for authors), index.json (store catalog), official/<id>/plugin.json (ship in the binary), templates/{hook,resolver,process,_rust}/ (starting points for new extension projects), see 6.15
 ├── vendor/librqbit-tracker-comms/   # one upstream crate with a one-function patch, see 6.13
 ├── scripts/build.sh
-├── deploy/                    # install.sh (Linux host, systemd) and proxmox/ (LXC installer)
+├── deploy/                    # install.sh (Linux host, systemd or OpenRC) and proxmox/ (LXC installer)
 ├── packaging/                 # DEB/RPM: nfpm.yaml, unit, env file, maintainer scripts, build.sh, smoke-test.sh
 ├── Dockerfile                 # multi-stage; final image distroless/scratch
+├── Dockerfile.alpine          # the same on Alpine (musl), see 6.11
 ├── docker-compose.yml         # volumes: /data (SQLite), /downloads
-└── docs/SPEC.md
+└── docs/                       # SPEC.md, openapi.json and the user guide: requirements, install, configuration, disks, sources, torrents, extensions, roadmap (.md); README.md links to them
 ```
 
 ## 6. Key design decisions
@@ -303,7 +304,7 @@ mount points). Each such folder is a **disk**; the download directory itself (em
   mount point that did not mount looks like; folders with files in them are the user's own and are not mentioned. The UI shows them in
   Settings (the "Download disk" card is shown whenever there is a warning) and in the first-run step (which also appears, as "Check the
   download folder" without a choice, when there is only a warning). `warning_for` is a pure function and tested with made-up devices;
-  Docker itself was not run for this. Not caught: a host path that is a mounted disk of the wrong kind, a disk on the same device as the
+  This has not been verified against a running Docker. Not caught: a host path that is a mounted disk of the wrong kind, a disk on the same device as the
   host data on purpose (a false alarm), Podman keeping its hosts file elsewhere (no alarm).
 - **Torrents.** A torrent has its own disk: `torrents.disk` and `torrents.output` (migration 0015, both `''` for every torrent from
   before; `output` is the folder the engine writes to, relative to the download directory, `''` = the engine's own `torrents/` folder).
@@ -578,7 +579,7 @@ Statuses: `queued`, `downloading`, `paused`, `verifying`, `completed`, `failed`,
 - Start-up speed (the app is used over Wi-Fi, VPN or a phone connection to small hardware, so round trips and bytes
   matter): the server sends hashed build output (`assets/*`) with `Cache-Control: public, max-age=31536000, immutable`
   and everything else (`index.html`, manifest, icons) with `no-cache` plus an `ETag`, so a repeat visit costs one `304`
-  and loads nothing else. Text files are served precompressed: `npm run build` writes `<file>.br` and `<file>.gz` next
+  and loads nothing else. Text files are served precompressed: `pnpm run build` writes `<file>.br` and `<file>.gz` next
   to them (Node's own zlib, in `vite.config.ts`), the server embeds them and picks the variant from `Accept-Encoding`
   (Brotli before gzip, each with its own `ETag`, `Vary: accept-encoding`); the server compresses nothing at request
   time. `index.html` starts `GET /api/auth/status`, `/api/downloads` and `/api/settings` itself before the bundle has
@@ -704,7 +705,7 @@ Statuses: `queued`, `downloading`, `paused`, `verifying`, `completed`, `failed`,
 
 ### 6.9 Version and updates
 
-- The version is the workspace version in `Cargo.toml` (`0.10.2`); the binary prints it with
+- The version is the workspace version in `Cargo.toml` (`0.10.3`); the binary prints it with
   `--version`, the API with `GET /api/version` and Settings shows it in the "About" card (also in `docs/openapi.json`, whose
   `info.version` it is). `web/package.json` carries the same number.
 - Update check: the server asks the GitHub releases API for the list of releases (`/repos/<owner>/<repo>/releases?per_page=20`;
@@ -759,7 +760,8 @@ Statuses: `queued`, `downloading`, `paused`, `verifying`, `completed`, `failed`,
   equals the workspace version, builds the web UI and the binary for x86_64 and aarch64 Linux (in a Debian 12 container on purpose: the glibc
   it is linked against is the oldest it runs on, so it runs on Debian 12+ and Ubuntu 22.04+; the Docker image and the Proxmox
   container are Debian 13), wraps each binary in a DEB and an RPM (6.11), installs every package in a clean container as a test
-  and publishes a GitHub Release with `fetchbox-linux-<arch>.tar.gz` (just the binary, the web UI is inside it),
+  also builds the program for musl in an Alpine image (`rust:alpine`, run with `docker run`: the JavaScript actions of a container job do not run on Alpine ARM) and starts it on `alpine:latest` as a test,
+  and publishes a GitHub Release with `fetchbox-linux-<arch>.tar.gz` and `fetchbox-linux-musl-<arch>.tar.gz` (just the binary, the web UI is inside it),
   `fetchbox_<version>_<amd64|arm64>.deb` and `fetchbox-<version>-1.<x86_64|aarch64>.rpm`, and a `.sha256` file for each, with
   generated notes; a tag with a dash is a pre-release (the update check announces it only to those who switched on pre-releases;
   the installers' own update commands take only stable releases). That release is what the update check finds and what the installers
@@ -825,8 +827,9 @@ logged; the per-event lines below are `info` lines with the tracing target `acti
   be had. CI runs it on every pull request with a stub program (`packaging` job: also
   `shellcheck` of all scripts); the release workflow runs it with the real binary on Debian 12 and Fedora, on x86_64 and on ARM
   runners, before anything is published. A failing test stops the release.
-- **Installers**: `deploy/install.sh` (any Linux with systemd: downloads the tarball, checks its checksum, creates the user and the
-  unit; `update`, `uninstall [--purge]`) refuses to run when a package of FetchBox is installed, since both own the same program and
+- **Alpine image**: `Dockerfile.alpine` (`rust:alpine` build, `alpine:3` runtime, uid 65532 like distroless `nonroot`, the same ENV and volumes as `Dockerfile`); CI builds it and asks `/api/health`. Not published.
+- **Installers**: `deploy/install.sh` (any Linux with systemd or OpenRC: downloads the tarball (the musl one on Alpine, by `/etc/alpine-release` or `ldd`; `FETCHBOX_LIBC=musl|glibc` overrides), checks its checksum, creates the user and the
+  unit, or on OpenRC `/etc/init.d/fetchbox` (`supervise-daemon`, log `/var/log/fetchbox.log`, the same `fetchbox.env`; busybox `adduser`; needs `bash`); `update`, `uninstall [--purge]`) refuses to run when a package of FetchBox is installed, since both own the same program and
   service. The Proxmox container installer installs the `.deb` (it creates the user with uid 1000 first, adds a drop-in that moves
   the downloads to `/downloads` and checks the `.sha256`) and, at the very end, prints the setup code of the service that is running then
   (read from the log of its current run, `InvocationID`): the code is made anew at every start and the container is restarted when a
@@ -991,8 +994,8 @@ no web UI of its own). It does not implement the `Downloader` trait of 6.1, whos
 ### 6.15 Extensions (plugins)
 
 An extension adds sources of downloads, reactions to events, programs that run next to FetchBox, and buttons, dialogs
-and settings of its own, without being part of FetchBox. The author's guide is [`plugins/README.md`](../plugins/README.md);
-this section is what the program does. Chosen with the maintainer: **a manifest plus external processes** (no WASM, no
+and settings of its own, without being part of FetchBox. The guide for extension authors is [`plugins/README.md`](../plugins/README.md);
+this section is what the program does. Design decisions: **a manifest plus external processes** (no WASM, no
 code in the page), a **JSON** manifest, a **declarative** interface drawn by the host (`ui.kind = "iframe"` is reserved for
 later), and for the first version the foundation, a built-in store and one reference extension (`yt-dlp`, since moved to a repository of its own as
 `youtube-downloader`, https://github.com/fwitkowski17/youtube-downloader). Metrics for
@@ -1132,7 +1135,7 @@ VictoriaMetrics and an MCP bridge are later extensions that need nothing new fro
     macOS, uploads them with `SHA2-256SUMS` and a ZIP of the plugin whose `github.tag` is set to the release and whose `github.sha256` holds the hash of
     each program it built (read from `SHA2-256SUMS`; `sha256_asset` stays for an older FetchBox), and prints the ZIP's SHA-256 for the store catalog. The check
     job also refuses a `github.repo` that is not the repository the workflow runs in (a leftover `OWNER/<id>`). The trust chain: the ZIP's hash pins `plugin.json`,
-    the approved `plugin.json` pins the programs. The workflows were not run on GitHub; the `pin` and `guard` shell blocks of `release.yml` are run by a test (with `jq` and bash 4; it skips without them) and the musl build was run by hand.
+    the approved `plugin.json` pins the programs. The workflows have not been verified on GitHub; the `pin` and `guard` shell blocks of `release.yml` are run by a test (with `jq` and bash 4; it skips without them) and the musl build was verified manually.
   - **`fetchbox plugin link [project] [--dependency id] [--bin path]`** (`server/src/link.rs`, `fetchbox_plugins::deps::link_local`) is how an
     author tries a project before a release exists: it copies `plugin.json` into `<data>/plugins/<id>/` and links the built program (default
     `target/release/<dependency>`) to the dependency's place, with an install record (`local build`, host `local`), so enabling the plugin

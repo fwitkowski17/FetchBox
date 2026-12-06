@@ -189,7 +189,6 @@ pub async fn run(
     }
 }
 
-#[allow(clippy::too_many_arguments)]
 async fn fetch(
     transport: &Transport,
     part: &Path,
