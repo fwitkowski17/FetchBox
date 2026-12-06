@@ -70,10 +70,10 @@ Bug reports, ideas, translations and code are all welcome. Open an [issue](https
 
 ```bash
 cargo run -p server -- --data-dir ./.dev/data --download-dir ./.dev/downloads   # backend
-cd web && npm install && npm run dev                                           # web app on :5173, proxies /api to :8080
+cd web && pnpm install && pnpm run dev                                         # web app on :5173, proxies /api to :8080
 ```
 
-Before a pull request run `cargo fmt --all --check`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace` and, in `web/`, `npm run check` and `npm test`; CI runs the same. Everything else (layout of the code, conventions, translations, releases) is in [CONTRIBUTING.md](CONTRIBUTING.md).
+Before a pull request run `cargo fmt --all --check`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace` and, in `web/`, `pnpm run check` and `pnpm test`; CI runs the same. Everything else (layout of the code, conventions, translations, releases) is in [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## 📄 License
 

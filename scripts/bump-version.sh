@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Puts a new version everywhere it has to be the same: the Cargo workspace (and its lock file),
-# the web app (and its lock file) and the generated OpenAPI document, which carries it.
+# the web app and the generated OpenAPI document, which carries it.
 #
 #   scripts/bump-version.sh 0.7.0        # or 0.7.0-rc.1 for a pre-release
 #
@@ -28,7 +28,7 @@ if [[ "$current" == "$version" ]]; then
 fi
 
 sed -i '/^\[workspace\.package\]/,/^\[/{s/^version = ".*"/version = "'"$version"'"/}' Cargo.toml
-(cd web && npm version "$version" --no-git-tag-version --allow-same-version >/dev/null)
+(cd web && pnpm version "$version" --no-git-tag-version --no-git-checks --allow-same-version >/dev/null)
 cargo update --workspace --quiet
 ./scripts/gen-api.sh >/dev/null
 
