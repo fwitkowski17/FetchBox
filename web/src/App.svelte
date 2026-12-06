@@ -157,11 +157,11 @@
       ></button>
     {/if}
 
-    <div class="min-w-0" inert={drawerOpen} data-part="content">
+    <div class="dashboard-shell min-w-0" inert={drawerOpen} data-part="content">
       <!-- Opaque on purpose: a `backdrop-filter` would make the bar the containing block of
            fixed-position descendants and break them. -->
       <header
-        class="sticky top-0 z-20 flex h-(--header-h) items-center gap-2 border-b border-border bg-bg px-2 pt-[env(safe-area-inset-top)] lg:hidden"
+        class="sticky top-0 z-20 flex h-(--header-h) items-center gap-2 border-b border-border bg-surface px-2 pt-[env(safe-area-inset-top)] lg:hidden"
         data-part="topbar"
       >
         <button
@@ -174,15 +174,21 @@
         >
           <Icon name="menu" />
         </button>
-        <span class="flex min-w-0 items-center gap-2 font-bold tracking-tight">
-          <span class="grid size-7 shrink-0 place-items-center rounded-md bg-accent text-accent-contrast">
+        <span class="flex min-w-0 items-center gap-2.5 font-bold tracking-tight">
+          <span
+            class="grid size-7.5 shrink-0 place-items-center rounded-lg bg-accent text-accent-contrast shadow-[0_2px_10px_-2px_color-mix(in_oklab,var(--accent)_55%,transparent)]"
+          >
             <Icon name="down" size={16} />
           </span>
           <span class="truncate">FetchBox</span>
         </span>
         <span class="flex-1"></span>
         {#if summary.active > 0}
-          <span class="shrink-0 text-sm font-semibold text-accent tabular-nums" title={t('app.totalSpeed')}>
+          <span
+            class="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-accent-soft px-2.5 py-1 text-xs font-semibold text-accent ring-1 ring-inset ring-accent/20 tabular-nums"
+            title={t('app.totalSpeed')}
+          >
+            <span class="size-1.5 animate-pulse rounded-full bg-accent"></span>
             ↓ {i18n.speed(summary.speed)}
           </span>
         {/if}

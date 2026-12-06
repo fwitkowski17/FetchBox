@@ -28,8 +28,8 @@
   <div class="relative">
     <!-- Hairline grid: top, middle, baseline. -->
     <div class="pointer-events-none absolute inset-x-0 top-0 h-40" aria-hidden="true">
-      <span class="absolute inset-x-0 top-0 border-t border-border"></span>
-      <span class="absolute inset-x-0 top-1/2 border-t border-border"></span>
+      <span class="absolute inset-x-0 top-0 border-t border-dashed border-border/80"></span>
+      <span class="absolute inset-x-0 top-1/2 border-t border-dashed border-border/80"></span>
       <span class="absolute inset-x-0 bottom-0 border-t border-border"></span>
     </div>
 
@@ -49,14 +49,14 @@
           ></button>
           {#if share > 0}
             <span
-              class="pointer-events-none w-full max-w-6 rounded-t-[4px] bg-accent transition-[height,opacity] duration-200 group-hover:opacity-80 peer-focus-visible:opacity-80"
+              class="pointer-events-none w-full max-w-7 rounded-t-md bg-gradient-to-t from-accent to-[color-mix(in_oklab,var(--accent)_78%,white)] transition-[height,opacity,filter] duration-200 group-hover:brightness-110 peer-focus-visible:brightness-110"
               style:height="{share * 100}%"
             ></span>
           {/if}
           <!-- Just above the top of its bar (or of the baseline, for an empty day). -->
           <span
             class={[
-              'pointer-events-none absolute z-10 hidden w-max max-w-56 rounded-lg border border-border bg-surface px-3 py-2 text-left text-sm shadow-card group-hover:block peer-focus-visible:block',
+              'pointer-events-none absolute z-10 hidden w-max max-w-56 rounded-xl border border-border bg-surface px-3 py-2 text-left text-sm shadow-card-hover group-hover:block peer-focus-visible:block',
               i < days.length / 2 ? 'left-0' : 'right-0',
             ]}
             style:bottom="calc({share * 100}% + 0.5rem)"

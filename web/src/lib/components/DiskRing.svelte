@@ -54,7 +54,12 @@
 </script>
 
 {#if value && view}
-  <div class="flex items-center gap-3 px-3 py-1" data-part="disk" data-level={view.level} title={summary}>
+  <div
+    class="mt-1 flex items-center gap-3 rounded-xl border border-border/70 bg-surface-2/65 px-3 py-2.5"
+    data-part="disk"
+    data-level={view.level}
+    title={summary}
+  >
     <div class="relative size-12 shrink-0">
       <svg viewBox="0 0 36 36" class="size-full -rotate-90" role="img" aria-label={summary}>
         <circle cx="18" cy="18" r="15.9155" fill="none" class="stroke-border" stroke-width="4" />
@@ -80,7 +85,7 @@
           fill="none"
           class={[STROKE[view.level], RING_MOTION]}
           stroke-width="4"
-          stroke-linecap="butt"
+          stroke-linecap="round"
           pathLength="100"
           stroke-dasharray="{usedLen} {100 - usedLen}"
           data-part="disk-used"

@@ -29,9 +29,10 @@
   // One look for navigation links and filter buttons. `aria-pressed` / `aria-current` mark the
   // selected one, so no extra class juggling is needed.
   const ITEM =
-    'flex min-h-9 w-full items-center gap-2.5 rounded-lg px-3 py-1.5 text-left font-medium text-text no-underline transition-colors hover:bg-surface-2 aria-pressed:bg-accent-soft aria-pressed:font-semibold aria-pressed:text-accent aria-[current=page]:bg-accent-soft aria-[current=page]:font-semibold aria-[current=page]:text-accent';
-  const COUNT = 'ml-auto text-sm font-normal tabular-nums opacity-60';
-  const HEADING = 'mb-1 px-3 text-[0.7rem] font-bold tracking-widest text-muted uppercase';
+    'group flex min-h-9 w-full items-center gap-2.5 rounded-xl px-3 py-1.5 text-left text-sm font-medium text-text no-underline transition-[background-color,color] duration-150 hover:bg-surface-2 aria-pressed:bg-accent-soft aria-pressed:font-semibold aria-pressed:text-accent aria-[current=page]:bg-accent-soft aria-[current=page]:font-semibold aria-[current=page]:text-accent';
+  const COUNT =
+    'ml-auto rounded-full bg-surface-2/80 px-2 py-0.5 text-xs font-medium text-muted tabular-nums transition-colors group-aria-pressed:bg-accent/15 group-aria-pressed:text-accent';
+  const HEADING = 'mb-1.5 px-3 text-[0.68rem] font-bold tracking-[0.12em] text-muted/85 uppercase';
   // Downloads and torrents are the two sections, chosen at the top; the lists are reached through
   // their status filters ("All"). Only the other pages are links down here, above the disk ring.
   const pageRoutes = routes.filter((r) => r.id !== 'downloads' && r.id !== 'torrents');
@@ -96,7 +97,7 @@
   bind:this={el}
   {inert}
   class={[
-    'flex flex-col gap-4 overflow-y-auto border-r border-border bg-surface px-3 py-4',
+    'scroller flex flex-col gap-4 overflow-y-auto border-r border-border bg-surface px-3.5 py-4',
     // Wide screens: a permanent panel next to the content.
     'lg:sticky lg:top-0 lg:h-dvh',
     // Narrow screens: a drawer. `visibility` flips after the slide-out so it is not cut short.
@@ -106,10 +107,18 @@
       : 'max-lg:invisible max-lg:-translate-x-[105%] max-lg:[transition:transform_0.2s_ease,visibility_0s_linear_0.2s]',
   ]}
 >
-  <div class="flex items-center justify-between pr-1 pl-2">
+  <div class="flex items-center justify-between pr-1 pl-1.5">
     <span class="flex items-center gap-2.5 text-lg font-bold tracking-tight">
-      <span class="grid size-8 place-items-center rounded-lg bg-accent text-accent-contrast">
+      <span
+        class="relative grid size-8.5 place-items-center rounded-xl bg-accent text-accent-contrast shadow-[0_2px_12px_-2px_color-mix(in_oklab,var(--accent)_55%,transparent)]"
+      >
         <Icon name="down" size={18} />
+        {#if summary.active > 0 || torrentSummary.active > 0}
+          <span
+            class="absolute -top-0.5 -right-0.5 size-2.5 rounded-full bg-success ring-2 ring-surface"
+            aria-hidden="true"
+          ></span>
+        {/if}
       </span>
       FetchBox
     </span>
@@ -120,20 +129,20 @@
 
   <!-- The two sections come first: what the panel filters below depends on the choice. -->
   <nav aria-label={t('nav.sections')}>
-    <ul class="grid grid-cols-2 gap-1 rounded-xl bg-surface-2 p-1" data-part="sections">
+    <ul class="grid grid-cols-2 gap-1 rounded-xl border border-border/70 bg-surface-2/80 p-1" data-part="sections">
       {#each SECTIONS as r (r.id)}
         <li>
           <a
-            class="flex min-h-9 items-center justify-center gap-2 rounded-lg px-2 py-1.5 text-sm font-semibold text-muted no-underline transition-colors hover:text-text aria-[current=page]:bg-surface aria-[current=page]:text-accent aria-[current=page]:shadow-card"
+            class="flex min-h-9 items-center justify-center gap-1.5 rounded-lg px-2 py-1.5 text-sm font-semibold text-muted no-underline transition-[background-color,color,box-shadow] duration-150 hover:text-text aria-[current=page]:bg-surface aria-[current=page]:text-accent aria-[current=page]:shadow-card"
             href={'#' + r.path}
             aria-current={$route === r.id ? 'page' : undefined}
             data-section={r.id}
             data-last={section === r.id ? '' : undefined}
             onclick={onclose}
           >
-            <Icon name={NAV_ICONS[r.id]} size={18} />{t(`nav.${r.id}`)}
+            <Icon name={NAV_ICONS[r.id]} size={17} />{t(`nav.${r.id}`)}
             {#if r.id === 'torrents' && torrentSummary.active > 0}
-              <span class="text-xs font-normal tabular-nums opacity-70" data-part="torrent-count">{torrentSummary.active}</span>
+              <span class="rounded-full bg-accent-soft px-1.5 py-0.5 text-[0.68rem] font-semibold text-accent tabular-nums" data-part="torrent-count">{torrentSummary.active}</span>
             {/if}
           </a>
         </li>
@@ -190,14 +199,22 @@
   {/if}
 
   <!-- Stays in view while the lists above scroll (short windows, phones). -->
-  <div class="sticky -bottom-4 mt-auto -mb-4 -mx-3 grid gap-1 border-t border-border bg-surface px-3 pt-3 pb-4">
+  <div class="sticky -bottom-4 mt-auto -mb-4 -mx-3.5 grid gap-1.5 border-t border-border bg-surface px-3.5 pt-3 pb-4">
     {#if section === 'torrents' && torrentSummary.active > 0}
-      <p class="flex gap-3 px-3 text-sm font-semibold tabular-nums" title={t('app.totalSpeed')}>
+      <p
+        class="flex items-center gap-3 rounded-xl border border-accent/20 bg-accent-soft px-3 py-2 text-xs font-semibold tabular-nums"
+        title={t('app.totalSpeed')}
+      >
+        <span class="size-2 shrink-0 animate-pulse rounded-full bg-accent"></span>
         <span class="text-accent">↓ {i18n.speed(torrentSummary.down)}</span>
         <span class="text-success">↑ {i18n.speed(torrentSummary.up)}</span>
       </p>
     {:else if section === 'downloads' && summary.active > 0}
-      <p class="px-3 text-sm font-semibold text-accent tabular-nums" title={t('app.totalSpeed')}>
+      <p
+        class="flex items-center gap-2 rounded-xl border border-accent/20 bg-accent-soft px-3 py-2 text-xs font-semibold text-accent tabular-nums"
+        title={t('app.totalSpeed')}
+      >
+        <span class="size-2 shrink-0 animate-pulse rounded-full bg-accent"></span>
         ↓ {i18n.speed(summary.speed)}
       </p>
     {/if}

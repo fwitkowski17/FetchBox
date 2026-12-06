@@ -26,10 +26,10 @@
   ];
 </script>
 
-<div class="rounded-2xl border border-border bg-surface shadow-card" data-part="table">
+<div class="scroller overflow-x-auto rounded-2xl border border-border bg-surface shadow-card" data-part="table">
   <table class="w-full border-collapse text-left" aria-label={t('downloads.title')}>
-    <thead>
-      <tr class="text-xs font-semibold tracking-wide text-muted uppercase">
+    <thead class="border-b border-border bg-surface-2/60">
+      <tr class="text-[0.7rem] font-semibold tracking-wider text-muted uppercase">
         {#if selection.active}<th class="w-10" scope="col"><span class="sr-only">{t('downloads.select')}</span></th>{/if}
         {#each COLUMNS as c (c.key)}
           {@const current = prefs.sort.key === c.key}
