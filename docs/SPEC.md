@@ -579,7 +579,7 @@ Statuses: `queued`, `downloading`, `paused`, `verifying`, `completed`, `failed`,
 - Start-up speed (the app is used over Wi-Fi, VPN or a phone connection to small hardware, so round trips and bytes
   matter): the server sends hashed build output (`assets/*`) with `Cache-Control: public, max-age=31536000, immutable`
   and everything else (`index.html`, manifest, icons) with `no-cache` plus an `ETag`, so a repeat visit costs one `304`
-  and loads nothing else. Text files are served precompressed: `npm run build` writes `<file>.br` and `<file>.gz` next
+  and loads nothing else. Text files are served precompressed: `pnpm run build` writes `<file>.br` and `<file>.gz` next
   to them (Node's own zlib, in `vite.config.ts`), the server embeds them and picks the variant from `Accept-Encoding`
   (Brotli before gzip, each with its own `ETag`, `Vary: accept-encoding`); the server compresses nothing at request
   time. `index.html` starts `GET /api/auth/status`, `/api/downloads` and `/api/settings` itself before the bundle has
