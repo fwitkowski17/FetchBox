@@ -76,8 +76,12 @@
 <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
 <article
   class={[
-    'grid gap-3 rounded-2xl border bg-surface p-4 shadow-card transition-colors',
-    selected ? 'border-accent bg-accent-soft' : 'border-border',
+    '@container grid gap-3.5 rounded-2xl border bg-surface p-4 shadow-card transition-[border-color,box-shadow,background-color] duration-200',
+    selected
+      ? 'border-accent bg-accent-soft ring-1 ring-inset ring-accent/35'
+      : live
+        ? 'border-[var(--accent-border)] hover:shadow-card-hover'
+        : 'border-border hover:border-[color-mix(in_oklab,var(--border)_55%,var(--muted))] hover:shadow-card-hover',
     selecting && 'cursor-pointer',
   ]}
   aria-label={d.filename}
@@ -102,7 +106,7 @@
       <h3 class="truncate font-semibold tracking-tight" title={d.filename}>{d.filename}</h3>
       <p class="flex flex-wrap items-center gap-x-3 text-sm text-muted">
         <span class="max-w-full truncate" title={d.username ? t('card.login', { user: d.username }) : undefined}>
-          {#if d.source_kind === 'ftp' || d.source_kind === 'sftp'}<span class="font-semibold uppercase">{d.source_kind}</span>{/if}
+          {#if d.source_kind === 'ftp' || d.source_kind === 'sftp'}<span class="mr-1 rounded bg-surface-2 px-1.5 py-0.5 text-[0.68rem] font-bold tracking-wide uppercase">{d.source_kind}</span>{/if}
           {d.username ? `${d.username}@` : ''}{hostOf(d.url)}
         </span>
         {#if folder}
@@ -163,7 +167,7 @@
           {#if frac !== null}<strong class="ml-1 font-semibold text-text">{formatPercent(frac)}</strong>{/if}
         </span>
         {#if live}
-          <span>{i18n.speed(speed)}</span>
+          <span class="font-semibold text-accent">{i18n.speed(speed)}</span>
           {#if eta !== null}<span>{t('card.eta', { time: i18n.duration(eta) })}</span>{/if}
         {/if}
         {#if d.speed_limit && d.status !== 'failed'}

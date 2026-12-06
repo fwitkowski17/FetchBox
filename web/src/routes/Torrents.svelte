@@ -32,9 +32,9 @@
   $effect(() => () => torrents.closeDetails());
 </script>
 
-<header class="mb-4 flex flex-wrap items-end justify-between gap-x-4 gap-y-2">
+<header class="mb-5 flex flex-wrap items-end justify-between gap-x-4 gap-y-3">
   <div>
-    <h1 class="text-2xl font-bold tracking-tight">{t('torrents.title')}</h1>
+    <h1 class="text-2xl font-bold tracking-tight sm:text-[1.75rem]">{t('torrents.title')}</h1>
     <p class="mt-1 text-sm text-muted tabular-nums" data-part="summary">
       {#if summary.active > 0}
         <span class="inline-flex items-center gap-0.5 font-semibold text-accent"><Icon name="down" size={15} />{i18n.speed(summary.down)}</span>
@@ -53,13 +53,13 @@
 </header>
 
 {#if torrents.items.length > 0}
-  <div class="mb-3 grid gap-2 sm:grid-cols-[minmax(0,1fr)_auto]">
+  <div class="mb-4 grid gap-2 rounded-2xl border border-border bg-surface p-2 shadow-card sm:grid-cols-[minmax(0,1fr)_auto]">
     <div class="relative">
-      <span class="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-muted"><Icon name="search" size={18} /></span>
+      <span class="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-muted"><Icon name="search" size={18} /></span>
       <label class="sr-only" for="torrent-q">{t('torrents.search.label')}</label>
       <input
         id="torrent-q"
-        class="input pl-10"
+        class="input border-transparent bg-surface-2/65 pl-10 focus-visible:bg-surface"
         type="search"
         placeholder={t('torrents.search.placeholder')}
         autocomplete="off"
@@ -70,7 +70,7 @@
       <label class="sr-only" for="torrent-sort">{t('torrents.sort.label')}</label>
       <select
         id="torrent-sort"
-        class="select min-w-40 flex-1"
+        class="select min-w-40 flex-1 border-transparent bg-surface-2/65 focus-visible:bg-surface"
         value={torrents.sort}
         onchange={(e) => torrents.setSort(e.currentTarget.value as TorrentSortKey)}
       >
@@ -79,7 +79,7 @@
         {/each}
       </select>
       <button
-        class="btn icon"
+        class="btn icon border-transparent bg-surface-2/65"
         onclick={() => torrents.toggleDir()}
         aria-label={t('downloads.sort.direction', { direction: sortLabel })}
         title={sortLabel}
@@ -98,9 +98,14 @@
     <button class="btn" onclick={() => torrents.reload()}>{t('common.tryAgain')}</button>
   </div>
 {:else if torrents.items.length === 0}
-  <div class="mt-12 grid justify-items-center gap-3 text-center text-muted" data-part="empty">
-    <span class="grid size-16 place-items-center rounded-full bg-surface-2"><Icon name="magnet" size={28} /></span>
-    <p>{t('torrents.empty')}</p>
+  <div
+    class="mt-8 grid justify-items-center gap-4 rounded-2xl border border-dashed border-border bg-surface/65 px-6 py-14 text-center text-muted"
+    data-part="empty"
+  >
+    <span class="grid size-16 place-items-center rounded-2xl bg-accent-soft text-accent ring-1 ring-inset ring-accent/20">
+      <Icon name="magnet" size={28} />
+    </span>
+    <p class="text-base font-medium text-text">{t('torrents.empty')}</p>
     <button class="btn primary" onclick={() => addTorrentDialog.show()}>
       <Icon name="plus" size={18} />{t('torrents.empty.add')}
     </button>

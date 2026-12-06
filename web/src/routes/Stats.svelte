@@ -49,15 +49,15 @@
 
 <div class="grid max-w-4xl gap-4" data-part="stats-page">
   <header class="flex flex-wrap items-center justify-between gap-3">
-    <h1 class="text-2xl font-bold tracking-tight">{t('stats.title')}</h1>
+    <h1 class="text-2xl font-bold tracking-tight sm:text-[1.75rem]">{t('stats.title')}</h1>
     <div
-      class="grid grid-cols-4 gap-1 rounded-lg border border-border bg-surface-2 p-1"
+      class="grid grid-cols-4 gap-1 rounded-xl border border-border/80 bg-surface-2/80 p-1"
       role="radiogroup"
       aria-label={t('stats.range')}
     >
       {#each RANGES as r (r)}
         <label
-          class="relative flex min-h-9 cursor-pointer items-center justify-center rounded-md px-3 text-sm font-semibold whitespace-nowrap text-muted transition-colors has-checked:bg-surface has-checked:text-text has-checked:shadow-card has-focus-visible:outline-2 has-focus-visible:outline-accent"
+          class="relative flex min-h-9 cursor-pointer items-center justify-center rounded-lg px-3 text-sm font-semibold whitespace-nowrap text-muted transition-[background-color,color,box-shadow] duration-150 hover:text-text has-checked:bg-surface has-checked:text-accent has-checked:shadow-card has-focus-visible:outline-2 has-focus-visible:outline-accent"
         >
           <input
             type="radio"
@@ -92,10 +92,25 @@
     </div>
   {:else}
     <!-- The headline: how much came in. -->
-    <section class={CARD} aria-labelledby="stats-data">
-      <p id="stats-data" class="text-sm font-medium text-muted">{t('stats.data')}</p>
-      <p class="text-5xl font-semibold tracking-tight" data-part="stats-hero">{i18n.bytes(s.bytes)}</p>
-      <p class="text-sm text-muted">{t('stats.data.from', { n: ended })}</p>
+    <section
+      class={[
+        CARD,
+        'border-[var(--accent-border)] bg-[linear-gradient(135deg,color-mix(in_oklab,var(--accent)_10%,var(--surface)),var(--surface)_65%)]',
+      ]}
+      aria-labelledby="stats-data"
+    >
+      <div class="flex items-start justify-between gap-4">
+        <div class="grid gap-1">
+          <p id="stats-data" class="text-xs font-semibold tracking-wider text-muted uppercase">{t('stats.data')}</p>
+          <p class="text-4xl font-bold tracking-tight tabular-nums sm:text-5xl" data-part="stats-hero">
+            {i18n.bytes(s.bytes)}
+          </p>
+          <p class="mt-0.5 text-sm text-muted">{t('stats.data.from', { n: ended })}</p>
+        </div>
+        <span class="grid size-11 shrink-0 place-items-center rounded-xl bg-accent-soft text-accent ring-1 ring-inset ring-accent/20">
+          <Icon name="chart" size={22} />
+        </span>
+      </div>
     </section>
 
     <div class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
