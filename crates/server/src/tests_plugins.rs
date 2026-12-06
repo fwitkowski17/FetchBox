@@ -2236,7 +2236,7 @@ fn maker() -> Value {
                     preset("slow", None, &["name=Slow.bin", "size=4000", "chunks=20", "delay=100"]),
                     preset("hang", None, &["name=Hang.bin", "size=4000", "delay=10", "hang=1"]),
                     preset("fail", None, &["name=Fail.bin", "delay=10", "fail=boom: the site said no"]),
-                    preset("outside", None, &["name=Out.bin", "size=500", "chunks=1", "delay=10", "announce=/etc/hostname"]),
+                    preset("outside", None, &["name=Out.bin", "size=500", "chunks=1", "delay=10", "announce=/etc/hosts"]),
                     preset("na", None, &["name=Na.bin", "size=1000", "chunks=2", "delay=20", "na=1"])
                 ],
                 "run": {"command": "bin/fake", "args": ["run", "${out_dir}", "${choice.args}"]}
@@ -2451,7 +2451,7 @@ async fn a_file_outside_the_working_folder_is_refused() {
     let d = rig.make("outside", "Evil").await;
     let failed = rig.wait_status(d.id, Status::Failed).await;
     assert!(failed.error.expect("error").contains("outside its folder"));
-    assert!(!rig.downloads_dir().join("hostname").exists());
+    assert!(!rig.downloads_dir().join("hosts").exists());
 }
 
 #[tokio::test]

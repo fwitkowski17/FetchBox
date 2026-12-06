@@ -586,7 +586,20 @@ impl Manager {
                     let _ = tokio::time::timeout(GRACE, child.wait()).await;
                 }
             }
-            End::Exited(_) => proc::kill_leftovers(child.id()),
+            End::Exited(_) => {
+                proc::kill_leftovers(child.id());
+                // The exit can be seen before the last lines are read, and the name of the made
+                // file is usually the very last one. The time limit is for a program that left
+                // something outside its group holding the pipe.
+                let _ = tokio::time::timeout(GRACE, async {
+                    while let Some(Line::Msg(text)) = lines.recv().await {
+                        if let Some(Msg::File(path)) = parse_line(&text) {
+                            announced = Some(path);
+                        }
+                    }
+                })
+                .await;
+            }
         }
         reader.abort();
         let stderr_text = tokio::time::timeout(GRACE, err_task)
@@ -847,7 +860,7 @@ mod tests {
         assert!(find_made_file(dir, Some("missing.mp4"))
             .unwrap_err()
             .contains("not there"));
-        assert!(find_made_file(dir, Some("/etc/hostname"))
+        assert!(find_made_file(dir, Some("/etc/hosts"))
             .unwrap_err()
             .contains("outside"));
         assert!(find_made_file(dir, Some("../../etc/hostname")).is_err());
@@ -855,7 +868,7 @@ mod tests {
         {
             // A link to somewhere else is not a file the program made.
             std::fs::remove_file(dir.join("big.mp4")).expect("rm");
-            std::os::unix::fs::symlink("/etc/hostname", dir.join("link.mp4")).expect("link");
+            std::os::unix::fs::symlink("/etc/hosts", dir.join("link.mp4")).expect("link");
             assert_eq!(
                 find_made_file(dir, None)
                     .expect("file")
