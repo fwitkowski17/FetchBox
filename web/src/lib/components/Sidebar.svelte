@@ -107,48 +107,55 @@
       : 'max-lg:invisible max-lg:-translate-x-[105%] max-lg:[transition:transform_0.2s_ease,visibility_0s_linear_0.2s]',
   ]}
 >
-  <div class="flex items-center justify-between pr-1 pl-1.5">
-    <span class="flex items-center gap-2.5 text-lg font-bold tracking-tight">
-      <span
-        class="relative grid size-8.5 place-items-center rounded-xl bg-accent text-accent-contrast shadow-[0_2px_12px_-2px_color-mix(in_oklab,var(--accent)_55%,transparent)]"
-      >
-        <Icon name="down" size={18} />
-        {#if summary.active > 0 || torrentSummary.active > 0}
-          <span
-            class="absolute -top-0.5 -right-0.5 size-2.5 rounded-full bg-success ring-2 ring-surface"
-            aria-hidden="true"
-          ></span>
-        {/if}
+  <!-- Logo and section switch stay in view while the filters scroll. The negative offsets undo the
+       panel's padding, which is larger in the drawer by the safe area. -->
+  <div
+    class="sticky -top-4 z-10 -mx-3.5 -mt-4 grid shrink-0 gap-4 border-b border-border bg-surface px-3.5 pt-4 pb-3 max-lg:top-[calc(-1rem-env(safe-area-inset-top))] max-lg:mt-[calc(-1rem-env(safe-area-inset-top))] max-lg:pt-[calc(1rem+env(safe-area-inset-top))]"
+    data-part="sidebar-header"
+  >
+    <div class="flex items-center justify-between pr-1 pl-1.5">
+      <span class="flex items-center gap-2.5 text-lg font-bold tracking-tight">
+        <span
+          class="relative grid size-8.5 place-items-center rounded-xl bg-accent text-accent-contrast shadow-[0_2px_12px_-2px_color-mix(in_oklab,var(--accent)_55%,transparent)]"
+        >
+          <Icon name="down" size={18} />
+          {#if summary.active > 0 || torrentSummary.active > 0}
+            <span
+              class="absolute -top-0.5 -right-0.5 size-2.5 rounded-full bg-success ring-2 ring-surface"
+              aria-hidden="true"
+            ></span>
+          {/if}
+        </span>
+        FetchBox
       </span>
-      FetchBox
-    </span>
-    <button class="btn icon ghost lg:hidden" aria-label={t('nav.close')} onclick={onclose}>
-      <Icon name="x" />
-    </button>
-  </div>
+      <button class="btn icon ghost lg:hidden" aria-label={t('nav.close')} onclick={onclose}>
+        <Icon name="x" />
+      </button>
+    </div>
 
-  <!-- The two sections come first: what the panel filters below depends on the choice. -->
-  <nav aria-label={t('nav.sections')}>
-    <ul class="grid grid-cols-2 gap-1 rounded-xl border border-border/70 bg-surface-2/80 p-1" data-part="sections">
-      {#each SECTIONS as r (r.id)}
-        <li>
-          <a
-            class="flex min-h-9 items-center justify-center gap-1.5 rounded-lg px-2 py-1.5 text-sm font-semibold text-muted no-underline transition-[background-color,color,box-shadow] duration-150 hover:text-text aria-[current=page]:bg-surface aria-[current=page]:text-accent aria-[current=page]:shadow-card"
-            href={'#' + r.path}
-            aria-current={$route === r.id ? 'page' : undefined}
-            data-section={r.id}
-            data-last={section === r.id ? '' : undefined}
-            onclick={onclose}
-          >
-            <Icon name={NAV_ICONS[r.id]} size={17} />{t(`nav.${r.id}`)}
-            {#if r.id === 'torrents' && torrentSummary.active > 0}
-              <span class="rounded-full bg-accent-soft px-1.5 py-0.5 text-[0.68rem] font-semibold text-accent tabular-nums" data-part="torrent-count">{torrentSummary.active}</span>
-            {/if}
-          </a>
-        </li>
-      {/each}
-    </ul>
-  </nav>
+    <!-- The two sections come first: what the panel filters below depends on the choice. -->
+    <nav aria-label={t('nav.sections')}>
+      <ul class="grid grid-cols-2 gap-1 rounded-xl border border-border/70 bg-surface-2/80 p-1" data-part="sections">
+        {#each SECTIONS as r (r.id)}
+          <li>
+            <a
+              class="flex min-h-9 items-center justify-center gap-1.5 rounded-lg px-2 py-1.5 text-sm font-semibold text-muted no-underline transition-[background-color,color,box-shadow] duration-150 hover:text-text aria-[current=page]:bg-surface aria-[current=page]:text-accent aria-[current=page]:shadow-card"
+              href={'#' + r.path}
+              aria-current={$route === r.id ? 'page' : undefined}
+              data-section={r.id}
+              data-last={section === r.id ? '' : undefined}
+              onclick={onclose}
+            >
+              <Icon name={NAV_ICONS[r.id]} size={17} />{t(`nav.${r.id}`)}
+              {#if r.id === 'torrents' && torrentSummary.active > 0}
+                <span class="rounded-full bg-accent-soft px-1.5 py-0.5 text-[0.68rem] font-semibold text-accent tabular-nums" data-part="torrent-count">{torrentSummary.active}</span>
+              {/if}
+            </a>
+          </li>
+        {/each}
+      </ul>
+    </nav>
+  </div>
 
   {#if section === 'torrents'}
     <section aria-labelledby="filters-status" data-part="torrent-filters">
