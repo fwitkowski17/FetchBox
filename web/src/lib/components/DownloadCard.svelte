@@ -76,7 +76,7 @@
 <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
 <article
   class={[
-    '@container grid gap-3.5 rounded-2xl border bg-surface p-4 shadow-card transition-[border-color,box-shadow,background-color] duration-200',
+    '@container grid grid-cols-[minmax(0,1fr)] gap-3.5 rounded-2xl border bg-surface p-4 shadow-card transition-[border-color,box-shadow,background-color] duration-200',
     selected
       ? 'border-accent bg-accent-soft ring-1 ring-inset ring-accent/35'
       : live

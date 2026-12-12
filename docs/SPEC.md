@@ -546,7 +546,7 @@ Statuses: `queued`, `downloading`, `paused`, `verifying`, `completed`, `failed`,
   their duration from `util/motion.ts`, which is 0 then.
 - Layout: side menu. From 64rem a permanent left panel; below that the same panel is a drawer behind a top-bar button (`inert` page
   behind it, Esc and the backdrop close it, focus returns to the button) plus a floating add button on the list and tags for the applied
-  filters. At the top, under the logo, a two-part switch chooses the section: **Downloads** or **Torrents** (links to `#/` and
+  filters. At the top, under the logo, both pinned while the filters scroll, a two-part switch chooses the section: **Downloads** or **Torrents** (links to `#/` and
   `#/torrents`, the current one marked with `aria-current`; the number of running torrents sits on the Torrents part). Under it come
   the filters of the section that is shown: for downloads the status and category filters with counts, for torrents the status filters
   (All, Active, Sending, Paused, Finished, Error, `util/torrents.TORRENT_GROUPS`) with counts that follow the search; "All" is the way
@@ -705,7 +705,7 @@ Statuses: `queued`, `downloading`, `paused`, `verifying`, `completed`, `failed`,
 
 ### 6.9 Version and updates
 
-- The version is the workspace version in `Cargo.toml` (`0.10.3`); the binary prints it with
+- The version is the workspace version in `Cargo.toml` (`0.10.4`); the binary prints it with
   `--version`, the API with `GET /api/version` and Settings shows it in the "About" card (also in `docs/openapi.json`, whose
   `info.version` it is). `web/package.json` carries the same number.
 - Update check: the server asks the GitHub releases API for the list of releases (`/repos/<owner>/<repo>/releases?per_page=20`;
