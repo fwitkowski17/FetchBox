@@ -201,6 +201,13 @@ fn build_template(cwd: &Path, id: &str, template: &str) -> (PathBuf, PathBuf) {
     );
     assert!(made.status.success(), "{}", text(&made.stderr));
     let project = cwd.join(id);
+    // Offline, cargo can only use what this workspace's build has downloaded. Starting from its lock
+    // file keeps the project on those versions, also after one of them is yanked from crates.io.
+    std::fs::copy(
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../Cargo.lock"),
+        project.join("Cargo.lock"),
+    )
+    .expect("copy the lock file");
     cargo(&project, &["fmt", "--check"]);
     cargo(
         &project,
