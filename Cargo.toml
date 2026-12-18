@@ -89,9 +89,11 @@ lzma-rust2 = { version = "0.23", default-features = false, features = ["std", "x
 
 # Global allocator of the `fetchbox` binary. glibc's malloc keeps freed memory in per-thread arenas,
 # and the BitTorrent engine runs disk work on extra threads: after a 53 GB torrent the process held
-# ~550 MB that was free (44 MB with MALLOC_ARENA_MAX=2). mimalloc returns it without an environment
-# variable, in every installation. Two crates; its C code is built with `cc` (already in the tree).
-mimalloc = { version = "0.1", default-features = false }
+# ~550 MB that was free (44 MB with MALLOC_ARENA_MAX=2).
+# Avoid requesting transparent huge pages for sparse per-thread heaps on Linux.
+mimalloc = { version = "0.1", default-features = false, features = ["no_thp"] }
+# Use the allocator already linked by mimalloc to release idle arenas after a torrent burst.
+libmimalloc-sys = { version = "0.1.49", default-features = false, features = ["extended"] }
 
 # Embedded frontend: serve web/dist from the binary
 rust-embed = "8"

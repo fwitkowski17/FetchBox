@@ -895,7 +895,9 @@ no web UI of its own). It does not implement the `Downloader` trait of 6.1, whos
 
 - **Where they are saved.** `<download dir>/torrents/`, or `<disk>/torrents/` on the disk chosen for the torrent (6.14).
 - **Engine life.** It is started when the first torrent is added, and at start-up when torrents are stored (in the background), so
-  nobody who never adds a torrent has a port open or a DHT node running. A failed start (the port is in use) is kept and shown on every
+  nobody who never adds a torrent has a port open or a DHT node running. After 60 seconds with no stored torrents
+  and no pending magnet lookups the manager closes the session and releases the listening port. Paused torrents
+  stay in the session so their file progress remains available. A failed start (the port is in use) is kept and shown on every
   torrent, and tried again with the next add or resume. It listens on TCP and uTP on `--torrent-port` (`FETCHBOX_TORRENT_PORT`, default 6881;
   IPv4 only), joins the DHT and does local service discovery; no UPnP. Its own state lives in `<data dir>/torrents/` (`session/`: the
   torrents it has and which pieces are done, so a restart does not check every file again; `dht.json`); the data goes to
@@ -931,11 +933,13 @@ no web UI of its own). It does not implement the `Downloader` trait of 6.1, whos
   2 s and 3 s while the tab is visible. A peer has address, state (`connected`, `connecting`, `queued`, `idle` = nothing to exchange,
   `dead`), link (`tcp`, `utp`, `socks`), the client name it gave, bytes received and sent and the speed of each direction. The engine
   keeps only byte counters, so the speeds are the bytes moved since the previous read over the time between them (reads closer than 0.7 s
-  repeat the last speeds; the first read says zero). The list is the connected peers first (the busiest on top), then those being
+  repeat the last speeds, the first read says zero). Only connected peers have speed samples. A pause, removal or
+  15 seconds without sampling discards them. The list is the connected peers first (the busiest on top), then those being
   connected, then the rest, at most 500 (`truncated`); our own port found on the loopback address by local discovery is left out.
   **Seeds are not counted apart from other peers: the engine does not expose which peers have every piece** (it keeps that bitfield to
   itself), and a guess would be wrong. The panel says so. Counting seeds would need a tracker scrape or a patch to the engine.
-- **Limits.** `Settings.torrent_down_limit` and `torrent_up_limit` (bytes/s, `0` = none, applied live through the engine) cap all torrents
+- **Limits.** `--torrent-peer-limit` (`FETCHBOX_TORRENT_PEER_LIMIT`, default 64) caps concurrent peer connections per torrent.
+  `Settings.torrent_down_limit` and `torrent_up_limit` (bytes/s, `0` = none, applied live through the engine) cap all torrents
   together. They are separate from the limits of downloads, and the download hours do not apply to torrents. Seeding goes on until the
   user stops the torrent, which is why the upload limit exists.
 - **Torrent hours.** Torrents have hours of their own (`Settings.torrent_schedule_enabled`, `_from`, `_to`, `_timezone`; the same rules as
@@ -965,7 +969,18 @@ no web UI of its own). It does not implement the `Downloader` trait of 6.1, whos
   port open before the first one). Not measured: large swarms, many torrents, slow disks and ARM boards. Pieces arrive in no particular order,
   so the writes are scattered; the README says what that asks of the disk (SSD recommended, SMR and memory cards not advised) and of the network
   (port 6881 forwarded for the best speeds, upload bandwidth, since seeding goes on).
-  Memory: the binary uses mimalloc as its allocator. With glibc's malloc a 53 GB torrent of many files (LXC, 1 GB of RAM) left about 550 MB
+  The binary uses mimalloc with `no_thp` to avoid asking Linux for transparent huge pages for small allocations
+  spread across many worker threads. Once the list has been stable for 15 seconds without checking or downloading,
+  a blocking task calls `mi_collect(true)` once to return unused pages. Seeding continues. A change in the torrent count
+  or a new download or check arms the timer again. See [configuration](configuration.md) for memory diagnostics.
+  A local Linux x86_64 test with THP set to `madvise` compared commit `1cf0d5c` with these changes.
+  Both used release builds with LTO off and 16 codegen units. Ten sequential loopback downloads cycled through
+  256 MiB from one peer, 64 MiB in 1,024 files from eight peers, and 128 MiB with 80 peers attempting to connect.
+  Each torrent reached seeding, then was paused and removed with its data. At 1, 5 and 15 minutes after the last removal,
+  process RSS was about 232 MiB at baseline and 30, 29 and 29 MiB with the changes. At 15 minutes the process held
+  13 descriptors, back to its starting count, and another download succeeded. Container memory and public swarms
+  were outside this test.
+  With glibc's malloc a 53 GB torrent of many files (LXC, 1 GB of RAM) left about 550 MB
   resident that had been freed: the engine does its disk work on extra threads, each with an arena of its own that glibc rarely gives back
   (44 MB with `MALLOC_ARENA_MAX=2`, 26 MB after `malloc_trim`). Not a leak, but a small machine cannot spare it.
 - **Where it needs care.** The engine's UDP tracker client binds `[::]` and nothing else, which fails (and with it the start of the whole
@@ -1179,7 +1194,8 @@ build time, which every builder of this project has).
 dependencies in pure Rust; no compression code is built for writing; five small crates in all), the `process` feature of `tokio` and of `rustix` (running
 a plugin's programs and killing their whole process group, 6.15).
 `mimalloc` (the allocator of the binary, 6.13: glibc kept hundreds of MB of freed memory in its per-thread arenas after a large torrent;
-two crates, its C code built with `cc`, linked statically).
+its C code built with `cc`, linked statically). The server uses the same `libmimalloc-sys` with its `extended` feature
+for the allocator's collection function. This adds the C type aliases in `cty`.
 Tests: `rcgen` and `rand` (a throwaway certificate and a host key) behind the engine's `test-servers` feature.
 
 ## 8. Milestones

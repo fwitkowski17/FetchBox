@@ -29,6 +29,10 @@ use librqbit::{
 pub use error::TorrentError;
 pub use parse::{parse_magnet, parse_torrent_file, Contents, Parsed};
 
+/// Bound the per-torrent socket and buffer budget on small hosts.
+pub const DEFAULT_PEER_LIMIT: std::num::NonZeroU16 =
+    std::num::NonZeroU16::new(64).expect("positive limit");
+
 /// How the session is set up.
 #[derive(Debug, Clone)]
 pub struct Config {
@@ -39,6 +43,8 @@ pub struct Config {
     pub state_dir: PathBuf,
     /// TCP and uTP port for incoming connections; `0` picks one.
     pub listen_port: u16,
+    /// Maximum concurrent peer connections per torrent.
+    pub peer_limit: std::num::NonZeroU16,
     /// Receiving and sending limits of all torrents together, bytes/s; `0` = none.
     pub down_limit: u64,
     pub up_limit: u64,
@@ -95,8 +101,14 @@ pub struct Added {
 /// The last peer figures of a torrent, to turn byte counters into speeds.
 struct Sample {
     at: Instant,
-    bytes: HashMap<String, (u64, u64)>,
-    rates: HashMap<String, (u64, u64)>,
+    peers: HashMap<String, PeerSample>,
+}
+
+struct PeerSample {
+    downloaded: u64,
+    uploaded: u64,
+    down_speed: u64,
+    up_speed: u64,
 }
 
 /// How long, and how often, a resumed torrent is watched for the check described in `resume`.
@@ -138,6 +150,7 @@ impl TorrentEngine {
         std::fs::create_dir_all(&cfg.state_dir).map_err(engine_err)?;
         let mut opts = SessionOptions {
             fastresume: true,
+            peer_limit: Some(usize::from(cfg.peer_limit.get())),
             persistence: Some(SessionPersistenceConfig::Json {
                 folder: Some(cfg.state_dir.join("session")),
             }),
@@ -287,10 +300,14 @@ impl TorrentEngine {
 
     pub async fn pause(&self, info_hash: &str) -> Result<(), TorrentError> {
         let handle = self.handle(info_hash)?;
-        if handle.is_paused() {
-            return Ok(());
+        if !handle.is_paused() {
+            self.session.pause(&handle).await.map_err(engine_err)?;
         }
-        self.session.pause(&handle).await.map_err(engine_err)
+        self.samples
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .remove(&handle.info_hash());
+        Ok(())
     }
 
     pub async fn resume(&self, info_hash: &str) -> Result<(), TorrentError> {
@@ -302,10 +319,21 @@ impl TorrentEngine {
         // A torrent that came back stopped from the last run is still checking its files when it is
         // started: the engine finishes that check with the start it was given then ("stay paused"),
         // and the request just made is lost. Once the check is over, start it again.
-        let session = self.session.clone();
+        let session = Arc::downgrade(&self.session);
+        let handle = Arc::downgrade(&handle);
         tokio::spawn(async move {
             for _ in 0..(RESUME_WATCH.as_millis() / RESUME_POLL.as_millis()) {
                 tokio::time::sleep(RESUME_POLL).await;
+                let (Some(session), Some(handle)) = (session.upgrade(), handle.upgrade()) else {
+                    return;
+                };
+                let id = TorrentIdOrHash::Id(handle.id());
+                if !session
+                    .get(id)
+                    .is_some_and(|current| Arc::ptr_eq(&current, &handle))
+                {
+                    return;
+                }
                 match handle.stats().state {
                     TorrentStatsState::Initializing { .. } => {}
                     TorrentStatsState::Paused if !handle.is_paused() => {
@@ -377,6 +405,14 @@ impl TorrentEngine {
         )
     }
 
+    /// Called by the manager tick even when no browser has the peer panel open.
+    pub fn expire_peer_samples(&self) {
+        self.samples
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .retain(|_, sample| sample.at.elapsed() < Duration::from_secs(15));
+    }
+
     /// The peers of a torrent, the active ones first, each with its speed (the bytes moved since the
     /// previous call, over the time between them).
     pub fn peers(&self, info_hash: &str) -> Result<TorrentPeers, TorrentError> {
@@ -388,57 +424,81 @@ impl TorrentEngine {
         // The filter's type is not public; it is the JSON of the engine's own HTTP API.
         let filter =
             serde_json::from_value(serde_json::json!({ "state": "all" })).map_err(engine_err)?;
-        let mut read = read_peers(&live.per_peer_stats_snapshot(filter));
-        // Our own port, found on the loopback address by local discovery, is not a peer.
+        let mut snapshot = live.per_peer_stats_snapshot(filter);
         if let Some(port) = self.listen_port() {
-            let me = [format!("127.0.0.1:{port}"), format!("[::1]:{port}")];
-            read.retain(|p| !me.contains(&p.address));
+            snapshot.peers.remove(&format!("127.0.0.1:{port}"));
+            snapshot.peers.remove(&format!("[::1]:{port}"));
         }
+        // Consume librqbit's snapshot directly, without building a second JSON tree.
+        let mut peers: Vec<_> = snapshot
+            .peers
+            .into_iter()
+            .map(|(address, p)| TorrentPeer {
+                address,
+                state: match p.state {
+                    "live" => PeerState::Connected,
+                    "connecting" => PeerState::Connecting,
+                    "queued" => PeerState::Queued,
+                    "not needed" => PeerState::Idle,
+                    _ => PeerState::Dead,
+                },
+                transport: p
+                    .conn_kind
+                    .and_then(|kind| match kind.to_string().as_str() {
+                        "tcp" => Some(PeerTransport::Tcp),
+                        "uTP" => Some(PeerTransport::Utp),
+                        "socks" => Some(PeerTransport::Socks),
+                        _ => None,
+                    }),
+                client: p.client_name,
+                downloaded: p.counters.fetched_bytes,
+                uploaded: p.counters.uploaded_bytes,
+                down_speed: 0,
+                up_speed: 0,
+            })
+            .collect();
 
-        let now = Instant::now();
         let mut samples = self.samples.lock().unwrap_or_else(|e| e.into_inner());
+        // A pause or removal may have raced the snapshot.
+        if !handle
+            .live()
+            .is_some_and(|current| Arc::ptr_eq(&current, &live))
+        {
+            return Ok(TorrentPeers::default());
+        }
+        let now = Instant::now();
         let sample = samples.entry(id).or_insert_with(|| Sample {
-            at: now - MIN_SAMPLE_GAP * 2,
-            bytes: HashMap::new(),
-            rates: HashMap::new(),
+            at: now - MIN_SAMPLE_GAP,
+            peers: HashMap::new(),
         });
         let elapsed = now.duration_since(sample.at);
-        if elapsed >= MIN_SAMPLE_GAP {
-            let secs = elapsed.as_secs_f64();
-            // The first read has nothing to compare with: the speeds start at zero.
-            let first = sample.bytes.is_empty();
-            let mut rates = HashMap::with_capacity(read.len());
-            let mut bytes = HashMap::with_capacity(read.len());
-            for p in &read {
-                let (prev_down, prev_up) = sample
-                    .bytes
-                    .get(&p.address)
-                    .copied()
-                    .unwrap_or((p.downloaded, p.uploaded));
-                let rate = |now: u64, before: u64| {
-                    if first {
-                        0
-                    } else {
-                        (now.saturating_sub(before) as f64 / secs) as u64
-                    }
-                };
-                rates.insert(
-                    p.address.clone(),
-                    (rate(p.downloaded, prev_down), rate(p.uploaded, prev_up)),
-                );
-                bytes.insert(p.address.clone(), (p.downloaded, p.uploaded));
-            }
-            sample.at = now;
-            sample.bytes = bytes;
-            sample.rates = rates;
-        }
-
+        let refresh = elapsed >= MIN_SAMPLE_GAP;
+        let mut next = HashMap::new();
         let mut out = TorrentPeers::default();
-        let mut peers = read;
         for p in &mut peers {
-            let (down, up) = sample.rates.get(&p.address).copied().unwrap_or((0, 0));
-            p.down_speed = down;
-            p.up_speed = up;
+            if p.state == PeerState::Connected {
+                if let Some(prev) = sample.peers.get(&p.address) {
+                    if refresh {
+                        let rate = |bytes: u64| (bytes as f64 / elapsed.as_secs_f64()) as u64;
+                        p.down_speed = rate(p.downloaded.saturating_sub(prev.downloaded));
+                        p.up_speed = rate(p.uploaded.saturating_sub(prev.uploaded));
+                    } else {
+                        p.down_speed = prev.down_speed;
+                        p.up_speed = prev.up_speed;
+                    }
+                }
+                if refresh {
+                    next.insert(
+                        p.address.clone(),
+                        PeerSample {
+                            downloaded: p.downloaded,
+                            uploaded: p.uploaded,
+                            down_speed: p.down_speed,
+                            up_speed: p.up_speed,
+                        },
+                    );
+                }
+            }
             match p.state {
                 PeerState::Connected => out.connected += 1,
                 PeerState::Connecting => out.connecting += 1,
@@ -447,6 +507,11 @@ impl TorrentEngine {
                 PeerState::Dead => out.dead += 1,
             }
         }
+        if refresh {
+            sample.at = now;
+            sample.peers = next;
+        }
+        drop(samples);
         out.known = u32::try_from(peers.len()).unwrap_or(u32::MAX);
         // Connected first, the busiest of them on top; then those being connected; then the rest.
         peers.sort_by(|a, b| {
@@ -465,6 +530,7 @@ impl TorrentEngine {
         });
         out.truncated = peers.len() > MAX_PEERS_LISTED;
         peers.truncate(MAX_PEERS_LISTED);
+        peers.shrink_to_fit();
         out.peers = peers;
         Ok(out)
     }
@@ -534,60 +600,6 @@ fn snapshot_of(handle: &ManagedTorrent) -> Snapshot {
     }
 }
 
-/// The per-peer figures of the engine, through its JSON form: the types behind them are not
-/// public, the shape is what the engine's own HTTP API sends.
-fn read_peers(snapshot: &impl serde::Serialize) -> Vec<TorrentPeer> {
-    let Ok(value) = serde_json::to_value(snapshot) else {
-        return Vec::new();
-    };
-    let Some(peers) = value.get("peers").and_then(|p| p.as_object()) else {
-        return Vec::new();
-    };
-    peers
-        .iter()
-        .map(|(address, p)| {
-            let counters = p.get("counters");
-            let num = |k: &str| {
-                counters
-                    .and_then(|c| c.get(k))
-                    .and_then(|v| v.as_u64())
-                    .unwrap_or(0)
-            };
-            let state = match p.get("state").and_then(|s| s.as_str()).unwrap_or("") {
-                "live" => PeerState::Connected,
-                "connecting" => PeerState::Connecting,
-                "queued" => PeerState::Queued,
-                "not needed" => PeerState::Idle,
-                _ => PeerState::Dead,
-            };
-            let transport = match p
-                .get("conn_kind")
-                .and_then(|k| k.as_str())
-                .map(str::to_ascii_lowercase)
-                .as_deref()
-            {
-                Some("tcp") => Some(PeerTransport::Tcp),
-                Some("utp") => Some(PeerTransport::Utp),
-                Some("socks") => Some(PeerTransport::Socks),
-                _ => None,
-            };
-            TorrentPeer {
-                address: address.clone(),
-                state,
-                transport,
-                client: p
-                    .get("client_name")
-                    .and_then(|c| c.as_str())
-                    .map(str::to_owned),
-                downloaded: num("fetched_bytes"),
-                uploaded: num("uploaded_bytes"),
-                down_speed: 0,
-                up_speed: 0,
-            }
-        })
-        .collect()
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -598,6 +610,7 @@ mod tests {
             output_dir: dir.join(name).join("files"),
             state_dir: dir.join(name).join("state"),
             listen_port: 0,
+            peer_limit: DEFAULT_PEER_LIMIT,
             down_limit: 0,
             up_limit: 0,
             dht: false,
@@ -737,6 +750,15 @@ mod tests {
             p.peers.iter().any(|x| x.down_speed > 0).then_some(p)
         })
         .await;
+        {
+            let mut samples = leech.samples.lock().unwrap();
+            let sample = samples.get_mut(&hash_of(&hash).unwrap()).unwrap();
+            assert!(!sample.peers.is_empty());
+            sample.at -= Duration::from_secs(16);
+        }
+        leech.expire_peer_samples();
+        assert!(leech.samples.lock().unwrap().is_empty());
+        leech.peers(&hash).unwrap();
         let first = &busy.peers[0];
         assert_eq!(first.state, PeerState::Connected);
         // The connection may have been made by either side (the seeder dials back once it hears of
@@ -779,6 +801,7 @@ mod tests {
 
         // Stop, start, remove.
         leech.pause(&hash).await.expect("pause");
+        assert!(leech.samples.lock().unwrap().is_empty());
         let s = wait_for("the pause", || {
             leech
                 .snapshot(&hash)

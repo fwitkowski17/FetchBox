@@ -55,6 +55,7 @@ impl Rig {
         mgr.enable_torrents(TorrentSetup {
             state_dir: root.path().join("data"),
             listen_port: port,
+            peer_limit: fetchbox_torrent_engine::DEFAULT_PEER_LIMIT,
             dht: false,
         })
         .await;
@@ -157,6 +158,7 @@ async fn seeder(root: &Path, len: usize) -> (Arc<TorrentEngine>, Bytes, Vec<u8>)
         output_dir: root.join("seed/files"),
         state_dir: root.join("seed/state"),
         listen_port: 0,
+        peer_limit: fetchbox_torrent_engine::DEFAULT_PEER_LIMIT,
         down_limit: 0,
         up_limit: 0,
         dht: false,
@@ -565,6 +567,7 @@ async fn the_list_and_the_downloads_come_back_after_a_restart() {
     let setup = |port| TorrentSetup {
         state_dir: root.path().join("data"),
         listen_port: port,
+        peer_limit: fetchbox_torrent_engine::DEFAULT_PEER_LIMIT,
         dht: false,
     };
 

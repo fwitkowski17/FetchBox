@@ -52,6 +52,13 @@ struct Args {
     /// is added, so nothing listens on it before that.
     #[arg(long, env = "FETCHBOX_TORRENT_PORT", default_value_t = 6881)]
     torrent_port: u16,
+    /// Maximum simultaneous peer connections per torrent.
+    #[arg(
+        long,
+        env = "FETCHBOX_TORRENT_PEER_LIMIT",
+        default_value_t = fetchbox_torrent_engine::DEFAULT_PEER_LIMIT
+    )]
+    torrent_peer_limit: std::num::NonZeroU16,
     /// Read the login password from this file (e.g. a Docker secret).
     /// Without it the `FETCHBOX_PASSWORD` environment variable is used.
     #[arg(long)]
@@ -360,6 +367,7 @@ async fn run() -> anyhow::Result<()> {
         .enable_torrents(manager::TorrentSetup {
             state_dir: args.data_dir.clone(),
             listen_port: args.torrent_port,
+            peer_limit: args.torrent_peer_limit,
             dht: true,
         })
         .await;
@@ -461,6 +469,7 @@ mod auth_config_tests {
             download_dir: "dl".into(),
             port: 0,
             torrent_port: 0,
+            torrent_peer_limit: fetchbox_torrent_engine::DEFAULT_PEER_LIMIT,
             password_file,
             print_openapi: false,
             block_private_urls: false,
