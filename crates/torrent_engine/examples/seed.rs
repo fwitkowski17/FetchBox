@@ -69,6 +69,7 @@ async fn main() -> anyhow_free::Result<()> {
         output_dir: files,
         state_dir: dir.join("state"),
         listen_port: 0,
+        peer_limit: fetchbox_torrent_engine::DEFAULT_PEER_LIMIT,
         down_limit: 0,
         up_limit: kib * 1024,
         dht: false,

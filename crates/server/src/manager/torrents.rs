@@ -24,6 +24,8 @@ use fetchbox_torrent_engine::{
 };
 use tokio::task::AbortHandle;
 
+mod memory;
+
 use super::Manager;
 use crate::clock;
 use crate::logfmt;
@@ -36,6 +38,7 @@ pub struct TorrentSetup {
     pub state_dir: PathBuf,
     /// TCP and uTP port for incoming peers; `0` picks one.
     pub listen_port: u16,
+    pub peer_limit: std::num::NonZeroU16,
     /// Look for peers in the DHT. Off only in tests.
     pub dht: bool,
 }
@@ -47,8 +50,8 @@ pub(crate) struct Torrents {
     engine: Mutex<Option<Arc<TorrentEngine>>>,
     /// Why the engine could not start, while that is the case.
     start_error: Mutex<Option<String>>,
-    /// Serialises starting the engine and adding torrents (the duplicate check and the insert).
-    gate: tokio::sync::Mutex<()>,
+    /// Serialises session changes. The timestamp marks the first tick with an empty list.
+    gate: tokio::sync::Mutex<Option<Instant>>,
     /// Magnet links whose description is still being fetched: they are not in the engine yet.
     fetching: Mutex<HashMap<Id, AbortHandle>>,
     /// Bytes sent in earlier runs plus the engine's own counter (see [`Sent`]).
@@ -202,6 +205,7 @@ impl Manager {
         }
         let weak: Weak<Manager> = Arc::downgrade(self);
         tokio::spawn(async move {
+            let mut memory = memory::Monitor::default();
             let mut tick = tokio::time::interval(Duration::from_secs(1));
             tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
             loop {
@@ -211,6 +215,7 @@ impl Manager {
                     break;
                 }
                 me.torrent_tick().await;
+                memory.observe(&me);
             }
         });
         let stored = self
@@ -221,7 +226,8 @@ impl Manager {
             tracing::info!(torrents = stored, "restoring torrents");
             let me = Arc::clone(self);
             tokio::spawn(async move {
-                if let Err(e) = me.torrent_engine().await {
+                let _gate = me.torrents.gate.lock().await;
+                if let Err(e) = me.torrent_engine_locked().await {
                     tracing::warn!(error = %e, "the BitTorrent engine did not start");
                 }
             });
@@ -369,7 +375,7 @@ impl Manager {
 
     /// Start a stored torrent in the engine again (it is already there, or has to be added).
     async fn torrent_start_engine(&self, row: &StoredTorrent) {
-        let engine = match self.torrent_engine().await {
+        let engine = match self.torrent_engine_locked().await {
             Ok(engine) => engine,
             Err(e) => {
                 tracing::warn!(id = row.id, error = %e, "cannot start a torrent");
@@ -387,6 +393,7 @@ impl Manager {
 
     /// "Start now": the torrent hours do not apply to this torrent, until the user stops it.
     pub(crate) async fn torrent_start_now(&self, id: Id) -> Result<Torrent> {
+        let _gate = self.torrents.gate.lock().await;
         let row = self.torrent_row(id)?;
         if row.paused {
             return Err(Error::InvalidState(
@@ -419,27 +426,19 @@ impl Manager {
 
     /// The engine, started now if it is not running. A failed start is remembered (the list shows
     /// it) and tried again the next time.
-    async fn torrent_engine(&self) -> Result<Arc<TorrentEngine>> {
+    async fn torrent_engine_locked(&self) -> Result<Arc<TorrentEngine>> {
         if let Some(engine) = self.engine_now() {
             return Ok(engine);
         }
         let Some(setup) = self.torrents.setup.get() else {
             return Err(Error::Engine("BitTorrent is not switched on".into()));
         };
-        let _gate = self.torrents.gate.lock().await;
-        self.torrent_engine_locked(setup).await
-    }
-
-    /// Like [`Self::torrent_engine`] for a caller that already holds the gate.
-    async fn torrent_engine_locked(&self, setup: &TorrentSetup) -> Result<Arc<TorrentEngine>> {
-        if let Some(engine) = self.engine_now() {
-            return Ok(engine);
-        }
         let s = self.current_settings();
         let cfg = Config {
             output_dir: self.torrent_dir(),
             state_dir: setup.state_dir.join("torrents"),
             listen_port: setup.listen_port,
+            peer_limit: setup.peer_limit,
             down_limit: s.torrent_down_limit,
             up_limit: s.torrent_up_limit,
             dht: setup.dht,
@@ -736,10 +735,8 @@ impl Manager {
             &disk,
             Some(parsed.name.as_deref().unwrap_or(&parsed.info_hash)),
         );
-        let Some(setup) = self.torrents.setup.get() else {
-            return Err(Error::Engine("BitTorrent is not switched on".into()));
-        };
-        let _gate = self.torrents.gate.lock().await;
+        let mut idle = self.torrents.gate.lock().await;
+        *idle = None;
         if self
             .with_db(|c| store::find_by_hash(c, &parsed.info_hash))?
             .is_some()
@@ -747,7 +744,7 @@ impl Manager {
             return Err(TorrentError::Duplicate.into());
         }
         // The engine first: a start that fails leaves nothing behind in the list.
-        self.torrent_engine_locked(setup).await?;
+        self.torrent_engine_locked().await?;
         let name = parsed
             .name
             .clone()
@@ -798,10 +795,8 @@ impl Manager {
         // One file goes straight into the folder; several get a folder named after the torrent.
         let own_folder = contents.is_none_or(|c| c.file_count > 1);
         let output = torrent_output_rel(&disk, own_folder.then_some(name_for_folder.as_str()));
-        let Some(setup) = self.torrents.setup.get() else {
-            return Err(Error::Engine("BitTorrent is not switched on".into()));
-        };
-        let _gate = self.torrents.gate.lock().await;
+        let mut idle = self.torrents.gate.lock().await;
+        *idle = None;
         if self
             .with_db(|c| store::find_by_hash(c, &parsed.info_hash))?
             .is_some()
@@ -820,7 +815,7 @@ impl Manager {
                 }
             }
         }
-        let engine = self.torrent_engine_locked(setup).await?;
+        let engine = self.torrent_engine_locked().await?;
         let name = parsed
             .name
             .clone()
@@ -866,6 +861,7 @@ impl Manager {
     }
 
     pub(crate) async fn torrent_pause(&self, id: Id) -> Result<Torrent> {
+        let _gate = self.torrents.gate.lock().await;
         let row = self.torrent_row(id)?;
         if let Some(task) = self.fetching().remove(&id) {
             task.abort(); // a magnet link still waiting for its description
@@ -875,8 +871,17 @@ impl Manager {
                 engine.pause(&row.info_hash).await?;
             }
         }
+        // A pause followed by shutdown can precede the next tick that records completion.
+        let finished = row.finished_at.is_none()
+            && self
+                .engine_now()
+                .and_then(|e| e.snapshot(&row.info_hash))
+                .is_some_and(|s| s.complete);
         // The user's stop ends a "start now" too: the hours decide again when they start it.
         self.with_db(|c| {
+            if finished {
+                store::set_progress(c, id, 0, Some(clock::now()))?;
+            }
             store::set_paused(c, id, true)?;
             store::set_start_now(c, id, false)
         })?;
@@ -888,6 +893,7 @@ impl Manager {
     }
 
     pub(crate) async fn torrent_resume(&self, id: Id) -> Result<Torrent> {
+        let _gate = self.torrents.gate.lock().await;
         let row = self.torrent_row(id)?;
         // A disk that is not mounted would be filled in its place: it has to be there to start.
         self.disk_dir(&row.disk)?;
@@ -913,7 +919,7 @@ impl Manager {
                 });
             }
         }
-        let engine = self.torrent_engine().await?;
+        let engine = self.torrent_engine_locked().await?;
         // Outside the torrent hours it waits for them instead of starting.
         let fresh = self.torrent_row(id)?;
         if self.torrent_hold(&fresh) {
@@ -933,6 +939,7 @@ impl Manager {
     }
 
     pub(crate) async fn torrent_remove(&self, id: Id, delete_files: bool) -> Result<()> {
+        let _gate = self.torrents.gate.lock().await;
         let row = self.torrent_row(id)?;
         if let Some(task) = self.fetching().remove(&id) {
             task.abort();
@@ -1015,14 +1022,30 @@ impl Manager {
 
     /// Once a second: join the stored torrents with what the engine says and publish what changed.
     async fn torrent_tick(&self) {
+        // Skip a tick during startup or an add. Never act on a list read before a concurrent
+        // removal, or shut down a session while another task is adding its first torrent.
+        let Ok(mut idle) = self.torrents.gate.try_lock() else {
+            return;
+        };
         let Ok(rows) = self.with_db(|c| store::list(c)) else {
             return;
         };
-        if rows.is_empty() {
+        if rows.is_empty() && self.fetching().is_empty() {
+            if self.engine_now().is_some()
+                && idle.get_or_insert_with(Instant::now).elapsed() >= Duration::from_secs(60)
+            {
+                *idle = None;
+                self.shutdown_engine_locked().await;
+                tracing::debug!("stopped empty BitTorrent session");
+            }
             return;
         }
+        *idle = None;
         self.torrent_hours_pass(&rows).await;
         let engine = self.engine_now();
+        if let Some(engine) = &engine {
+            engine.expire_peer_samples();
+        }
         let snaps: HashMap<String, Snapshot> = engine
             .as_ref()
             .map(|e| e.snapshots().into_iter().collect())
@@ -1063,8 +1086,19 @@ impl Manager {
 
     /// Before the program ends: write what is not written yet and let the engine stop its torrents.
     pub async fn stop_torrents(&self) {
+        let _gate = self.torrents.gate.lock().await;
         self.persist_sent(true);
-        if let Some(engine) = self.engine_now() {
+        self.shutdown_engine_locked().await;
+    }
+
+    async fn shutdown_engine_locked(&self) {
+        let engine = self
+            .torrents
+            .engine
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .take();
+        if let Some(engine) = engine {
             engine.shutdown().await;
         }
     }
@@ -1075,6 +1109,61 @@ mod tests {
     use super::*;
 
     const HASH: &str = "0123456789abcdef0123456789abcdef01234567";
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn only_an_empty_session_times_out_and_the_next_add_reopens_it() {
+        let root = tempfile::tempdir().unwrap();
+        let manager = Manager::start(
+            fetchbox_storage::open_in_memory().unwrap(),
+            root.path().join("downloads"),
+            fetchbox_http_engine::UrlPolicy::default(),
+        )
+        .await
+        .unwrap();
+        // Drive the ticks by hand and use the same port when reopening.
+        let port = std::net::TcpListener::bind("127.0.0.1:0")
+            .unwrap()
+            .local_addr()
+            .unwrap()
+            .port();
+        manager
+            .torrents
+            .setup
+            .set(TorrentSetup {
+                state_dir: root.path().join("data"),
+                listen_port: port,
+                peer_limit: fetchbox_torrent_engine::DEFAULT_PEER_LIMIT,
+                dht: false,
+            })
+            .unwrap();
+        let request = || AddTorrentRequest {
+            magnet: format!("magnet:?xt=urn:btih:{HASH}&tr=udp%3A%2F%2F203.0.113.9%3A6969"),
+            disk: None,
+        };
+        let id = manager.torrent_add_magnet(request()).await.unwrap().id;
+        manager.torrent_pause(id).await.unwrap();
+        let expired = || Some(Instant::now() - Duration::from_secs(61));
+        *manager.torrents.gate.lock().await = expired();
+        manager.torrent_tick().await;
+        assert!(manager.engine_now().is_some());
+        manager.torrent_remove(id, false).await.unwrap();
+        manager.torrent_tick().await;
+        assert!(manager.engine_now().is_some(), "grace period");
+        *manager.torrents.gate.lock().await = expired();
+        let guard = manager.torrents.gate.lock().await;
+        manager.torrent_tick().await;
+        assert!(
+            manager.engine_now().is_some(),
+            "busy with another operation"
+        );
+        drop(guard);
+        manager.torrent_tick().await;
+        assert!(manager.engine_now().is_none());
+        let id = manager.torrent_add_magnet(request()).await.unwrap().id;
+        assert_eq!(manager.engine_now().unwrap().listen_port(), Some(port));
+        manager.torrent_remove(id, false).await.unwrap();
+        manager.stop_torrents().await;
+    }
 
     fn row() -> StoredTorrent {
         StoredTorrent {
