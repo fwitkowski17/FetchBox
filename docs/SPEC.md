@@ -81,7 +81,7 @@ FetchBox/
 │   ├── package.json
 │   └── vite.config.ts
 ├── plugins/                   # README.md (guide for authors), index.json (store catalog), official/<id>/plugin.json (ship in the binary), templates/{hook,resolver,process,_rust}/ (starting points for new extension projects), see 6.15
-├── vendor/librqbit-tracker-comms/   # one upstream crate with a one-function patch, see 6.13
+├── vendor/{librqbit,librqbit-tracker-comms}/   # two upstream crates with one small patch each, see 6.13
 ├── scripts/build.sh
 ├── deploy/                    # install.sh (Linux host, systemd or OpenRC) and proxmox/ (LXC installer)
 ├── packaging/                 # DEB/RPM: nfpm.yaml, unit, env file, maintainer scripts, build.sh, smoke-test.sh
@@ -705,7 +705,7 @@ Statuses: `queued`, `downloading`, `paused`, `verifying`, `completed`, `failed`,
 
 ### 6.9 Version and updates
 
-- The version is the workspace version in `Cargo.toml` (`0.10.4`); the binary prints it with
+- The version is the workspace version in `Cargo.toml` (`0.10.5`); the binary prints it with
   `--version`, the API with `GET /api/version` and Settings shows it in the "About" card (also in `docs/openapi.json`, whose
   `info.version` it is). `web/package.json` carries the same number.
 - Update check: the server asks the GitHub releases API for the list of releases (`/repos/<owner>/<repo>/releases?per_page=20`;
@@ -937,7 +937,9 @@ no web UI of its own). It does not implement the `Downloader` trait of 6.1, whos
   itself), and a guess would be wrong. The panel says so. Counting seeds would need a tracker scrape or a patch to the engine.
 - **Limits.** `Settings.torrent_down_limit` and `torrent_up_limit` (bytes/s, `0` = none, applied live through the engine) cap all torrents
   together. They are separate from the limits of downloads, and the download hours do not apply to torrents. Seeding goes on until the
-  user stops the torrent, which is why the upload limit exists.
+  user stops the torrent, which is why the upload limit exists. A limit may be lower than one
+  block (16 KiB): one block goes out at once, the next when the rate has earned it (125 B/s: about two minutes later), so a tiny upload
+  limit practically switches sending off. That needs the patch in `vendor/librqbit/` (below).
 - **Torrent hours.** Torrents have hours of their own (`Settings.torrent_schedule_enabled`, `_from`, `_to`, `_timezone`; the same rules as
   6.3.2: minutes after local midnight, `to` exclusive and earlier than `from` means over midnight, an IANA zone, equal ends refused while
   they are on), independent of the download hours. Receiving and sending are one thing for a torrent, so outside the hours a torrent is
@@ -965,14 +967,21 @@ no web UI of its own). It does not implement the `Downloader` trait of 6.1, whos
   port open before the first one). Not measured: large swarms, many torrents, slow disks and ARM boards. Pieces arrive in no particular order,
   so the writes are scattered; the README says what that asks of the disk (SSD recommended, SMR and memory cards not advised) and of the network
   (port 6881 forwarded for the best speeds, upload bandwidth, since seeding goes on).
-  Memory: the binary uses mimalloc as its allocator. With glibc's malloc a 53 GB torrent of many files (LXC, 1 GB of RAM) left about 550 MB
-  resident that had been freed: the engine does its disk work on extra threads, each with an arena of its own that glibc rarely gives back
-  (44 MB with `MALLOC_ARENA_MAX=2`, 26 MB after `malloc_trim`). Not a leak, but a small machine cannot spare it.
+  Memory: the engine does its disk work on over a hundred runtime threads, and an allocator that keeps freed memory per thread holds
+  hundreds of MB nobody uses. A 1 GB LXC showed it with both: about 550 MB with glibc's default (an arena per thread; 44 MB with
+  `MALLOC_ARENA_MAX=2`) and, during a 147 GB torrent with 175 threads, about 560 MB with mimalloc (pages per thread). In a local transfer
+  with 12 to 48 peers a few MB were in use, while mimalloc held 125 to 160 MB and glibc with two arenas about 20 MB, at the same speed. On
+  musl the same transfer ended with 175 MB held by mimalloc and 10 MB by musl's own malloc, also at the same speed. So the binary uses the
+  system's malloc, with glibc limited to two arenas (`mallopt(M_ARENA_MAX, 2)` before the first thread, `server/src/allocator.rs`;
+  `tests/memory.rs` guards it). In the LXC the rest of the
+  same torrent (about 50 GB, up to 129 threads seen) then peaked at 102 MB.
 - **Where it needs care.** The engine's UDP tracker client binds `[::]` and nothing else, which fails (and with it the start of the whole
   session) on a host whose kernel has no IPv6. `vendor/librqbit-tracker-comms/` is that one upstream crate with `UdpTrackerClient::new`
-  falling back to IPv4 (`[patch.crates-io]` in `Cargo.toml`; its `README.fetchbox.md` says what was changed). A torrent restored as
+  falling back to IPv4 (`[patch.crates-io]` in `Cargo.toml`; its `README.fetchbox.md` says what was changed). `vendor/librqbit/` is
+  the engine itself with a change in `limits.rs`: a limit below one block was an error that ended the sending of a torrent for good, and
+  dropped the peers when receiving. A torrent restored as
   stopped that is started while its files are still being checked ends the check stopped (the engine remembers the start it got first);
-  `TorrentEngine::resume` watches for that and starts it again. Both are worth reporting upstream.
+  `TorrentEngine::resume` watches for that and starts it again. All three are worth reporting upstream.
 - **Frontend.** `routes/Torrents.svelte`: header with the total speeds, search, sort, and one row per torrent (`TorrentRow`: name, status
   badge, progress bar, size and percentage, speeds, peers, ETA, ratio, pause / start / retry and remove buttons). The row opens the
   **panel at the bottom** (`TorrentPanel`, fixed to the bottom of the content, next to the side panel on wide screens; closed by its
@@ -1178,8 +1187,7 @@ build time, which every builder of this project has).
 `zip` (deflate only), `tar`, `flate2` and `lzma-rust2` (extensions, 6.15: reading a plugin's ZIP and the `.zip`, `.tar.gz` and `.tar.xz` archives of its
 dependencies in pure Rust; no compression code is built for writing; five small crates in all), the `process` feature of `tokio` and of `rustix` (running
 a plugin's programs and killing their whole process group, 6.15).
-`mimalloc` (the allocator of the binary, 6.13: glibc kept hundreds of MB of freed memory in its per-thread arenas after a large torrent;
-two crates, its C code built with `cc`, linked statically).
+`libc` (one call, `mallopt`, that limits glibc's malloc to two arenas, 6.13; already in the tree).
 Tests: `rcgen` and `rand` (a throwaway certificate and a host key) behind the engine's `test-servers` feature.
 
 ## 8. Milestones

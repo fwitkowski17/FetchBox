@@ -12,7 +12,7 @@ members = [
 ]
 
 [workspace.package]
-version = "0.10.4"
+version = "0.10.5"
 edition = "2021"
 license = "MIT"
 publish = false
@@ -87,11 +87,8 @@ tar = { version = "0.4", default-features = false }
 flate2 = "1"
 lzma-rust2 = { version = "0.23", default-features = false, features = ["std", "xz"] }
 
-# Global allocator of the `fetchbox` binary. glibc's malloc keeps freed memory in per-thread arenas,
-# and the BitTorrent engine runs disk work on extra threads: after a 53 GB torrent the process held
-# ~550 MB that was free (44 MB with MALLOC_ARENA_MAX=2). mimalloc returns it without an environment
-# variable, in every installation. Two crates; its C code is built with `cc` (already in the tree).
-mimalloc = { version = "0.1", default-features = false }
+# One call, `mallopt`, that limits glibc's malloc to two arenas (SPEC 6.13, "Resources"). Already in the tree.
+libc = "0.2"
 
 # Embedded frontend: serve web/dist from the binary
 rust-embed = "8"
@@ -109,10 +106,12 @@ tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 clap = { version = "4", features = ["derive", "env"] }
 
-# One small upstream crate is patched (see vendor/librqbit-tracker-comms/README.fetchbox.md): without
-# it the BitTorrent engine cannot start on a host whose kernel has no IPv6.
+# Two upstream crates are patched (see README.fetchbox.md in each folder): without the first the
+# BitTorrent engine cannot start on a host whose kernel has no IPv6, without the second a torrent speed
+# limit below 16 KiB/s stops the transfer for good instead of slowing it down.
 [patch.crates-io]
 librqbit-tracker-comms = { path = "vendor/librqbit-tracker-comms" }
+librqbit = { path = "vendor/librqbit" }
 
 [profile.release]
 lto = "thin"
