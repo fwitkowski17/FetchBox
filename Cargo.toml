@@ -106,10 +106,12 @@ tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 clap = { version = "4", features = ["derive", "env"] }
 
-# One small upstream crate is patched (see vendor/librqbit-tracker-comms/README.fetchbox.md): without
-# it the BitTorrent engine cannot start on a host whose kernel has no IPv6.
+# Two upstream crates are patched (see README.fetchbox.md in each folder): without the first the
+# BitTorrent engine cannot start on a host whose kernel has no IPv6, without the second a torrent speed
+# limit below 16 KiB/s stops the transfer for good instead of slowing it down.
 [patch.crates-io]
 librqbit-tracker-comms = { path = "vendor/librqbit-tracker-comms" }
+librqbit = { path = "vendor/librqbit" }
 
 [profile.release]
 lto = "thin"
