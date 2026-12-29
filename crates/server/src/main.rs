@@ -1,5 +1,6 @@
 //! FetchBox server binary: wires storage, API and the embedded frontend.
 
+mod allocator;
 mod assets;
 mod clock;
 mod hostkeys;
@@ -24,11 +25,6 @@ use anyhow::Context;
 use axum::Router;
 use clap::Parser;
 use fetchbox_api::auth::MIN_PASSWORD_LEN;
-
-/// glibc's malloc keeps freed memory in per-thread arenas; with the BitTorrent engine's blocking
-/// threads a 53 GB torrent left ~550 MB resident that was free (SPEC 6.13, "Resources").
-#[global_allocator]
-static GLOBAL: mimalloc::MiMalloc = mimalloc::MiMalloc;
 
 /// Self-hosted download manager.
 #[derive(Debug, Parser)]
@@ -270,6 +266,7 @@ const SHUTDOWN_GRACE: Duration = Duration::from_secs(5);
 const RUNTIME_EXIT_WAIT: Duration = Duration::from_secs(3);
 
 fn main() -> anyhow::Result<()> {
+    allocator::init();
     let runtime = tokio::runtime::Builder::new_multi_thread()
         .enable_all()
         .build()
