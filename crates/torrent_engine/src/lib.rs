@@ -898,6 +898,67 @@ mod tests {
         again.shutdown().await;
     }
 
+    /// A limit far below one block (16 KiB) lets one block through, then nothing for minutes, and the
+    /// transfer goes on as soon as the limit is lifted. `len` has to differ between tests: the same
+    /// content is the same torrent, and local discovery would let one test download from the seeder
+    /// of another.
+    async fn tiny_limit(len: usize, up_limit: u64, down_limit: u64) {
+        let dir = tempfile::tempdir().expect("tmp");
+        let seeder = TorrentEngine::start(Config {
+            up_limit,
+            ..config(dir.path(), "seed")
+        })
+        .await
+        .expect("seeder");
+        let (content, torrent) = make_torrent(&seeder, dir.path(), len).await;
+        let hash = seeder
+            .add_file(torrent.clone(), false, vec![])
+            .await
+            .expect("seed add")
+            .info_hash;
+        wait_for("the seeder to be complete", || {
+            seeder.snapshot(&hash).filter(|s| s.complete)
+        })
+        .await;
+        let seed_addr = SocketAddr::from(([127, 0, 0, 1], seeder.listen_port().expect("port")));
+        let leech = TorrentEngine::start(Config {
+            down_limit,
+            ..config(dir.path(), "leech")
+        })
+        .await
+        .expect("leecher");
+        leech
+            .add_file(torrent, false, vec![seed_addr])
+            .await
+            .expect("leech add");
+
+        let sent = || seeder.snapshot(&hash).map_or(0, |s| s.uploaded);
+        wait_for("the first block", || (sent() > 0).then_some(())).await;
+        tokio::time::sleep(Duration::from_secs(2)).await;
+        assert_eq!(sent(), 16 * 1024, "one block and no more");
+
+        seeder.set_limits(0, 0);
+        leech.set_limits(0, 0);
+        wait_for("the download to finish", || {
+            leech.snapshot(&hash).filter(|s| s.complete)
+        })
+        .await;
+        let got = std::fs::read(dir.path().join("leech/files/data.bin")).expect("file");
+        assert!(got == content, "the downloaded file differs");
+        leech.shutdown().await;
+        seeder.shutdown().await;
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+    async fn an_upload_limit_below_one_block_is_kept_and_can_be_lifted() {
+        tiny_limit(48 * 1024, 125, 0).await;
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+    async fn a_download_limit_below_one_block_is_kept_and_can_be_lifted() {
+        tiny_limit(47 * 1024, 0, 125).await;
+    }
+
     #[tokio::test]
     async fn the_limits_are_clamped_to_what_the_engine_takes() {
         assert_eq!(non_zero(0), None);
